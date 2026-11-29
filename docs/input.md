@@ -172,19 +172,18 @@ A `SampledChannel` has `channel_id: Text` and the `description` supplied when th
 
 Each `PendingCallback` contains `callback_id: Text` and `source: CallbackSource`. A callback remains pending until its observation enters the activity's history, and it can refer to a command that has already finished. See [callback observations](#callback-observations) and [command lifetimes](host.md#command-lifetimes).
 
-The main focus carries a commitment from its correspondence into a release check.
+The main focus remembers how an exchange changed the way it talks about evidence.
 
 ```yaml
 continuity:
   focus_id: core-1
   observed_at: "2026-11-06T12:00:01.000Z"
   text: |-
-    I promised Operator on November 4 to show where my confidence comes from
-    in our release checks. I still want to keep that promise. Their example is at
+    I used to give Operator a single verdict on a release. On November 4 they
+    asked which checks I had run myself. I saw how easily a confident answer
+    can obscure where its evidence came from. I promised to make that
+    distinction in our release checks. I kept their example at
     correspondence/operator/release-checks.md.
-
-    The verification activity is checking the release CSVs. I am waiting for
-    its report before telling Operator what I can verify.
   state:
     activities: [verify-release-2]
     subscriptions:
@@ -204,9 +203,9 @@ The last message of an inference input is the current turn.
 | --- | --- | --- |
 | `current` | `Current` | Focus identity, role, observation time, and any channel or subscription connection notes |
 | `events` | `Event[]`, when nonempty | New events for an ordinary inference |
-| `continuity_request` | `instructions: Text`, optional `inherited_history: true`, and optional `state: State` | Temporary request for a continuity note from the selected history |
+| `continuity_request` | Mapping | [Request for a continuity note](#continuity-and-resumption) |
 
-Both turns identify the receiving focus in `current`. An ordinary turn adds connection notes and events when available. A turn for compaction adds `continuity_request`.
+Both turns identify the receiving focus in `current`. An ordinary turn adds events and connection notes when available. A compaction turn adds `continuity_request`.
 
 | Field in `current` | Type | Meaning |
 | --- | --- | --- |
@@ -248,8 +247,14 @@ events:
 
 ## Continuity and resumption
 
-Both roles receive the instructions for writing a first-person note in `continuity_request.instructions`. A revision request appends feedback to those instructions. An activity receives `inherited_history: true` when the request considers only history inherited from the main focus. The request offers no tools. [Continuity note instructions](../packages/agent/src/continuity.md) · [What continuity notes carry forward](design.md#what-continuity-notes-carry-forward) · [Activity forks](architecture.md#activity-forks)
+The compaction request includes the history selected for replacement and the shared system prompt. It offers no tools. [Context selection](architecture.md#selecting-history-for-compaction) · [What continuity notes carry forward](design.md#what-continuity-notes-carry-forward)
+
+| Field in `continuity_request` | Type | Meaning |
+| --- | --- | --- |
+| `instructions` | `Text` | [Instructions for writing a first-person note](../packages/agent/src/continuity.md). A revision appends feedback. |
+| `inherited_history` | `true`, when present | The activity's selected history comes entirely from the main focus. |
+| `state` | `State`, when present | [Dated runtime state](#sampled-state) for the focus identified in `current`. |
 
 Tool results in this request can contain omission notices in place of images or file references. Each result still carries its source descriptions and other text. [Continuity request preparation](architecture.md#sampling-state-and-preparing-the-request)
 
-The continuity request and its native model output are temporary. Once the runtime saves the note, the next ordinary request opens its retained history with the `continuity` record, followed by any entries carried forward. This includes observations the focus has already received and still needs to consider. Newly admitted observations appear in the ordinary turn's `events`, including the original assignment when compaction precedes an activity's first ordinary inference. [Assignments and reports](#assignments-and-reports) · [Selecting and replacing history](architecture.md#bounded-model-context)
+The continuity request and its native model output are temporary. Once the runtime saves the note, the next ordinary request starts its retained history with the `continuity` record and any entries carried forward. Those entries include observations already admitted and still awaiting inference. Newly admitted observations appear in the ordinary turn's `events`, including the assignment when compaction precedes an activity's first ordinary inference. [Assignments and reports](#assignments-and-reports) · [Resuming after compaction](architecture.md#resuming-after-compaction)

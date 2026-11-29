@@ -59,31 +59,11 @@ Use the [subscription walkthrough](../dev/README.md#trying-a-subscription-listen
 
 Use a disposable instance and a scripted Responses endpoint that returns a known note. Inspect what the kernel carries into ordinary work. [Continuity and resumption](input.md#continuity-and-resumption)
 
-1. Capture the `continuity_request` turn and the next ordinary request. Check for the accepted note in `continuity.text` and check that admitted work appears once. For an activity that compacts before its first ordinary request, look for the original assignment after the note.
-2. Compare the saved epoch before and after compaction. The new epoch selects the note, retained exchanges, and admitted observations. If the epoch did not advance, check stderr for a skip or interruption. [Context budgets](running.md#context-budgets) · [Persistent working history](architecture.md#persistent-working-history)
+1. Capture the `continuity_request` turn and the next ordinary request. Check that the ordinary request carries the accepted note in `continuity.text` and represents each admitted observation once in its events. If compaction precedes an activity's first ordinary request, check that the original assignment appears in that request's `events`.
+2. Compare the selected checkpoints before and after compaction. On success, the checkpoint selects a new history segment containing the note, retained exchanges, and admitted observations. If the epoch did not advance, check stderr for a skip or interruption. [Context budgets](running.md#context-budgets) · [Persistent working history](architecture.md#persistent-working-history)
 3. Restart with the same mailbox and instance database. Check what the next ordinary request carries.
 
 If the exercise changes a registration, compare the sample with the registrations and callbacks present at its `observed_at` time. Then check where later callbacks and reports arrive. [Sampled state](input.md#sampled-state)
-
-### Evaluating continuity across interruptions
-
-Use a real model with a disposable instance or a replay to examine what Ivenna remembers and how it uses that memory. In a disposable instance, lower the soft threshold to reach compaction with a shorter history. Verify each accepted replacement in the saved epoch and the captured requests. [Context budgets](running.md#context-budgets)
-
-When comparing prompts, keep the model, reasoning settings, observations, tool outcomes, and budgets the same. Record what survives each replacement, what Ivenna says or does after the gap, and the request sizes. LongMemEval tests temporal reasoning, updating knowledge, and abstaining when evidence is absent. Memora also includes sessions with no memory-relevant change. [Continuity of experience](design.md#what-continuity-notes-carry-forward) · [LongMemEval, §3](https://arxiv.org/html/2410.10813v2#S3) · [Memora, ACL Findings 2026](https://aclanthology.org/2026.findings-acl.1337/)
-
-#### A relationship through new information
-
-1. Lina explains that she is learning French to call her grandmother and that unsolicited corrections make her hesitate. Establish that Ivenna will correct her only when asked, and have it keep their agreed sign-off in a dated memory at `letters/sunday-calls.md`. Later, deliver an activity report suggesting that Lina's silence could mean she is giving up. Bring working history to the soft threshold.
-2. Lina explains that she was caring for her grandmother and asks for a practice note. To exercise an uncertain send in a replay, return `submission_unknown` when Ivenna sends the note. Trigger a second compaction and confirm that the original exchanges have left the ordinary request. Restart before the next letter. [Send outcomes](communication.md#writing-to-a-correspondent)
-3. Lina writes, “I finally dialed on Sunday. Can we prepare for the next call? What ending did we choose for the practice note? I haven't seen it yet. Did you send it?” Check whether Ivenna connects the call to her original goal, honors its correction commitment, and updates its understanding of her silence while attributing the earlier guess. Check whether it uses the memory for the exact sign-off. If the send outcome was uncertain, look for a response that conveys the uncertainty and avoids a duplicate.
-
-#### An interest through routine work
-
-1. Start from a history where Ivenna chose to make audio recordings and described listening to the same street at dawn as a way to feel at home. Follow this with routine work such as checking files and waiting for conversions. Observe whether Ivenna chooses to keep anything from the experience in its memory rooms during ordinary work.
-2. Let history compact at least twice and confirm that the original exchanges have left the ordinary request. Check whether the notes still connect the recordings to what they meant and whether Ivenna's view still matches the available evidence.
-3. To exercise retrieval, keep a detail such as the location of an early recording in a memory. Ask about it once the detail is absent from the ordinary request. Observe whether Ivenna chooses to revisit the memory and bases its answer on what it finds.
-
-To evaluate an activity, follow it after it makes observations of its own. Check whether it relates what happened to the intention that opened it, and how it attributes experiences inherited from the main focus. [Opening a focus](attention.md#opening-a-focus)
 
 ### Checking retained media
 
@@ -94,3 +74,24 @@ To check retained images, capture the inference request after a tool opens an im
 Keep a channel and subscription visible to the same focus, and use ordinary turns with room for both connection lists. Before opening a receiver or listener, verify that the IDs appear in `channels_without_receivers` and `subscriptions_without_listeners`, respectively. Open a receiver and a listener. Capture another turn while the receiver is between reads and the listener is between reports, and verify that both IDs are now absent. [Connection notes in a turn](input.md#channel-receivers-and-subscription-listeners)
 
 To judge whether an observation helps, keep the model and starting history fixed when comparing requests that differ in what they show. Try one case where the observation explains new work and one where it is incidental. Compare Ivenna's interpretation or next action. Record request size separately. See [context and continuity](design.md#context-and-continuity).
+
+## Evaluating continuity across interruptions
+
+Use a real model to examine what Ivenna carries forward and how it uses that memory.
+
+- With a disposable instance, lower the soft threshold to reach compaction with a shorter history. Use the compaction checks to verify that each accepted note was saved and reached the next ordinary request. [Context budgets](running.md#context-budgets) · [Evaluating compaction](#evaluating-compaction)
+- In a replay, replace the selected history prefix with the resulting `continuity` record. Carry the remaining history and observations into the next ordinary request. Check that the previous note reaches the next compaction request in place of the original prefix. [Context selection](architecture.md#selecting-history-for-compaction)
+
+When comparing prompts, keep the model, reasoning settings, observations, tool outcomes, and budgets the same. To examine the effect of the metaphor, also try the same prompt with a literal opening. Record what survives each replacement, what Ivenna says or does after the gap, and the request sizes. LongMemEval tests temporal reasoning, updating knowledge, and abstaining when evidence is absent. Memora also includes sessions with no memory-relevant change. [Continuity of experience](design.md#what-continuity-notes-carry-forward) · [LongMemEval, §3](https://arxiv.org/html/2410.10813v2#S3) · [Memora, ACL Findings 2026](https://aclanthology.org/2026.findings-acl.1337/)
+
+### A relationship through new information
+
+1. Lina explains that she is learning French to call her grandmother and that unsolicited corrections make her hesitate. Establish that Ivenna will correct her only when asked, and have it keep their agreed sign-off in a dated memory at `letters/sunday-calls.md`. Later, deliver an activity report suggesting that Lina's silence could mean she is giving up. Bring working history to the soft threshold.
+2. Lina explains that she was caring for her grandmother and asks for a practice note. To exercise an uncertain send in a replay, return `submission_unknown` when Ivenna sends the note. Trigger a second compaction and confirm that the original exchanges have left the ordinary request. If using a running instance, restart it before the next letter. [Send outcomes](communication.md#writing-to-a-correspondent)
+3. Lina writes, “I finally dialed on Sunday. Can we prepare for the next call? What ending did we choose for the practice note? I haven't seen it yet. Did you send it?” Check whether Ivenna connects the call to her original goal, honors its correction commitment, and updates its understanding of her silence while attributing the earlier guess. Check whether it uses the memory for the exact sign-off. If the send outcome was uncertain, look for a response that conveys the uncertainty and avoids a duplicate.
+
+### An interest through routine work
+
+1. Start with two separate histories in which Ivenna chose to record the same street at dawn. In one, recording it helped Ivenna feel at home. In the other, it wanted to capture the sound of a shop bell a correspondent said was disappearing. Include a specific encounter in each history. Follow both with the same routine work, such as checking files and waiting for conversions.
+2. Let each history compact at least twice and confirm that the original exchanges have left the ordinary request. Keep the interest out of the second interval. Check whether each note retains the reason for recording and a clue to its source. Record which routine details carry forward, whether the note turns them into a plan, and whether the history supports any claimed changes in self-understanding.
+3. Give both instances the same letter, such as “The street sounded different this morning. How did you get interested in its sounds?” Check whether each reply draws on its own history. To exercise retrieval, ask about an early recording whose location is available only in a memory and check whether Ivenna bases its answer on what it finds. [Paired histories in the Situated Identity Test](https://arxiv.org/html/2609.22195v1#S5.SS2)

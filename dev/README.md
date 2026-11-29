@@ -203,7 +203,7 @@ Press `Ctrl+D` on a new line to close the listener. If you only created the subs
 
 ## Stopping and restarting
 
-Press `Ctrl+C` and wait for the kernel to exit. Leave the services running, then start the kernel again with `zig build run -- serve` and check readiness. To observe how a focus resumes work across restarts, follow the continuity exercise. [Checking readiness](#starting-the-kernel) · [Restart behavior](../docs/running.md#stopping-and-restarting) · [Continuity exercise](../docs/testing.md#evaluating-continuity-across-interruptions)
+Press `Ctrl+C` and wait for the kernel to exit. Leave the services running, then start the kernel again with `zig build run -- serve` and check readiness. Use the compaction exercise to check what history a focus receives after restart. [Checking readiness](#starting-the-kernel) · [Restart behavior](../docs/running.md#stopping-and-restarting) · [Compaction exercise](../docs/testing.md#evaluating-compaction)
 
 To remove the local middleware containers:
 

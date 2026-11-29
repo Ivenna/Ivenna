@@ -1578,7 +1578,7 @@ test "a lone continuity record is replaced only by a usable note that makes room
         } },
         .{ .limit = 32, .interruption = "The context was too large to continue.", .attempts = &.{
             .{ .response = too_large },
-            .{ .response = too_large, .feedback = "Write a shorter note to leave room for your next turn." },
+            .{ .response = too_large, .feedback = "Write a shorter note." },
         } },
     };
     for (cases) |case| {

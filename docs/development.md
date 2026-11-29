@@ -52,7 +52,7 @@ Review model-facing text in a complete request for the focus and turn you are ch
 
 | Resource | Purpose |
 | --- | --- |
-| [system.md](../packages/agent/src/system.md) | Shared orientation and cues for managing memory in ordinary work |
+| [system.md](../packages/agent/src/system.md) | Orientation shared by all inference requests, with memory cues for ordinary work |
 | [continuity.md](../packages/agent/src/continuity.md) | Note-writing instructions sent only during compaction |
 | [Agent tools](../packages/agent/src/tools.json) | Send messages, manage channels and subscriptions, and open focuses |
 | [Host tools](../packages/host/src/tools.json) | Host shell actions, invocation parameters, and results |
@@ -61,7 +61,7 @@ Review model-facing text in a complete request for the focus and turn you are ch
 
 Tool descriptions explain what an action does and what effect it has. Tool schemas specify allowed values, bounds, and defaults, with the same rules in the implementation. When a tool can send material to a service, explain the destination and potential charge where the focus makes that choice. Keep service setup and ordinary read charges in the running guide. [Tool content](content.md) · [Running guide](running.md)
 
-Use observations and tool results to convey what happened, which effects are confirmed, and what remains uncertain. Keep feedback on an unusable continuity note with the code that checks it. If the note leaves too little room to continue, ask for a shorter account and leave the choice of content to Ivenna. Log the measured size and limit for operators. [Compaction feedback](../packages/agent/src/compaction.zig) · [Continuity and resumption](input.md#continuity-and-resumption)
+Use observations and tool results to convey what happened, which effects are confirmed, and what remains uncertain. Keep feedback for a note revision with the code that checks the proposed note. When asking for a revision at a hard limit, tell Ivenna what it can change. For an oversized note, ask for a shorter account and leave the choice of content to Ivenna. Log the measured size and limit for operators. [Compaction feedback](../packages/agent/src/compaction.zig) · [Resuming after compaction](architecture.md#resuming-after-compaction)
 
 Keep capability tool declarations with their implementation and register capabilities through `Tools`. The agent uses the same role selection for declaration and invocation. Agent-owned action recognition, typed arguments, and role selection live together in [tools.zig](../packages/agent/src/tools.zig). The kernel owns the actions' effects.
 

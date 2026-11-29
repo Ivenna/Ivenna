@@ -1,12 +1,12 @@
 # Upgrading Ivenna
 
-## From a build that saves continuity notes
+## Resuming with continuity notes
+
+### From a build that saves continuity notes
 
 Stop the kernel, install the updated executable, and start it with your existing deployment configuration. The updated kernel reads the existing continuity records from working history. [Stopping and restarting](running.md#stopping-and-restarting) · [Saving and restoration](architecture.md#saving-and-restoration)
 
-## Resuming with continuity notes
-
-Use these steps when upgrading from a build that saved handovers.
+### From a build that saved handovers
 
 1. Stop the kernel and independent subscription listeners. Keep the previous executable with a matched backup of the mailbox, instance database, and any listener state. [Backups and transfers](running.md#backups-and-transfers)
 2. If your deployment predates receiver and listener sessions, update those clients and recover the source positions and reminder details you want to carry forward. [Moving to sessions](#moving-receivers-and-listeners-to-sessions)
@@ -18,9 +18,15 @@ The updated kernel restores earlier handovers as continuity notes. [Earlier hist
 
 ## Updating captured continuity requests
 
-Read temporary requests for a note under `continuity_request`. Earlier builds used `quiet_reflection`, or `summarize` in builds that saved handovers. [Inference turns](input.md#inference-turns)
+If your tooling reads captured inference inputs, use the field names for the build that produced each capture.
 
-Read the retained note from `continuity.text`. Earlier handover builds used `handover.summary`. The `current.role` value for `core-1` is `main`. [Continuity notes](input.md#continuity-notes) · [Inference turns](input.md#inference-turns)
+| Build | Temporary request | Retained note text |
+| --- | --- | --- |
+| Current | `continuity_request` | `continuity.text` |
+| With quiet reflection | `quiet_reflection` | `continuity.text` |
+| With handovers | `summarize` | `handover.summary` |
+
+In current captures, the main focus has `current.role: main`. [Inference turns](input.md#inference-turns) · [Continuity notes](input.md#continuity-notes)
 
 ## Moving receivers and listeners to sessions
 

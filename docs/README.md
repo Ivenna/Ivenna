@@ -49,5 +49,5 @@
 | Change the instance database or retained history format | [Changing stored formats](development.md#changing-stored-formats) |
 | Change implementation and documentation, build from source, and validate work | [Development guide](development.md) |
 | Run automated checks and validate behavior with running services | [Testing guide](testing.md) |
-| Evaluate what Ivenna carries across compaction and restart | [Continuity across interruptions](testing.md#evaluating-continuity-across-interruptions) |
+| Evaluate what Ivenna remembers and how it uses that memory | [Continuity across interruptions](testing.md#evaluating-continuity-across-interruptions) |
 | Publish a tagged release, build a snapshot, or package source locally | [Releasing Ivenna](releasing.md) |

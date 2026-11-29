@@ -142,7 +142,7 @@ The worker renders the selected observations in the current turn and appends a r
 
 The main focus's `open_focus` call reserves an activity identity and prepares its assignment. After every tool in the round returns, the worker appends the model output and replies to the main focus's history. Each activity opened in that round inherits a copy, including replies from calls that ran after `open_focus`. The registry publishes the main focus's updated history, the new sessions, and their queued assignments in one checkpoint. See [opening a focus](attention.md#opening-a-focus).
 
-The assignment enters the activity's first ordinary request through admission. Until then, the opening tool exchange remains part of the inherited history and can enter a continuity request. On restart, an assignment still in the queue keeps the saved exchanges eligible for compaction. An assignment already in history marks the start of the activity's own rounds. An activity's continuity note keeps its own attribution even when written before the assignment. See [activation admission](#activation-admission), [assignment observations](input.md#assignments-and-reports), and the [context implementation](../packages/agent/src/context.zig).
+The opening tool exchange belongs to the inherited history and can enter a continuity request before the activity's assignment is admitted. If the assignment is still queued at restart, the saved exchanges remain eligible for compaction as inherited history. An admitted assignment marks the start of the activity's own rounds. [Activation admission](#activation-admission) · [Assignment observations](input.md#assignments-and-reports) · [Context](../packages/agent/src/context.zig)
 
 ## Activity reports
 
@@ -257,7 +257,7 @@ Compaction replaces the oldest part of a focus's working history with a continui
 
 When the ordinary request fits, the kernel can start soft compaction if there is eligible history and the configured threshold has been reached. It uses the last committed ordinary round's `usage.input_tokens`, including cached input. The checkpoint stores the count even for tool rounds and clears it when the response supplies none. After a restart the count is reusable for the same model and base URL. [Context budgets](running.md#context-budgets) · [Usage scope](../packages/responses/src/provider.zig) · [DeepSeek Responses usage](https://api-docs.deepseek.com/guides/responses_api/#response-fields)
 
-When the count is unavailable, including on a new activity's first request or after history replacement, the kernel measures the encoded request with just the eligible older history and the ordinary prompt, tools, settings, and turn metadata. The full fit check also counts pending work and new observations. A lone continuity note is eligible for replacement when the full request exceeds an adapter limit. [Adapter and model limits](content.md#model-request-checks)
+When the count is unavailable, including on a new activity's first request or after history replacement, the kernel measures an ordinary request without pending work or new observations. The measurement includes the ordinary prompt, tools, settings, and turn metadata. The full fit check includes pending work and new observations. A lone continuity note is eligible for replacement when the full request exceeds an adapter limit. [Context selection](#selecting-history-for-compaction) · [Adapter and model limits](content.md#model-request-checks)
 
 ### Selecting history for compaction
 

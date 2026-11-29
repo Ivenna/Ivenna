@@ -92,7 +92,7 @@ The defaults give the main focus a lower reasoning effort for responsive corresp
 
 ### Context budgets
 
-The soft thresholds let a focus write a continuity note while its ordinary request still fits. `CONTEXT_COMPACT_AT_TOKENS` uses the input token count from the last saved ordinary round. When that count is unavailable, `CONTEXT_COMPACT_AT_BYTES` uses the encoded size of an ordinary request built with the history eligible for compaction. [Compaction triggers and measurements](architecture.md#when-compaction-runs)
+The soft thresholds let a focus write a continuity note while its ordinary request still fits. `CONTEXT_COMPACT_AT_TOKENS` uses the input token count from the last saved ordinary round. When that count is unavailable, `CONTEXT_COMPACT_AT_BYTES` uses the encoded size of an ordinary request without pending work or new observations. [Compaction triggers and measurements](architecture.md#when-compaction-runs)
 
 `CONTEXT_OBSERVATION_BATCH_BYTES` sets the target for encoded bytes added by a batch of new observations. The first observation can exceed that target if the full request fits the adapter's limits. See [how observations are admitted](architecture.md#activation-admission).
 

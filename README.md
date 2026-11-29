@@ -10,7 +10,7 @@ The main focus receives correspondence and can open an activity to pursue a ques
 
 Work can continue between letters. An activity can resume when its command finishes, and any focus can subscribe to reports from a listener. [Subscriptions](docs/attention.md#subscriptions)
 
-When working history needs room, a focus writes a continuity note about what it wants to carry forward. Ivenna can also keep and revisit experiences in memory rooms shared by its focuses. [Context and continuity](docs/design.md#context-and-continuity)
+When working history needs room, Ivenna can carry forward what matters to it in a continuity note. It can keep fuller accounts in shared memory rooms and revisit them later. [Context and continuity](docs/design.md#context-and-continuity) · [Memory rooms](docs/memory.md)
 
 ## Getting started
 

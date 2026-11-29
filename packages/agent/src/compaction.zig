@@ -14,7 +14,7 @@ pub const Rejection = union(enum) {
         return switch (self) {
             .empty_note => "Write the note itself in the reply text.",
             .unexpected_tool_call => "Tools are unavailable in this request. Return your note as text.",
-            .too_large => "Write a shorter note to leave room for your next turn.",
+            .too_large => "Write a shorter note.",
         };
     }
 
