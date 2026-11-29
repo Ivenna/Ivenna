@@ -1,6 +1,6 @@
 const std = @import("std");
 const Context = @import("context.zig").Context;
-const Reflection = @import("reflection.zig");
+const Compaction = @import("compaction.zig");
 const Engine = @import("engine.zig").Engine;
 const FocusResult = @import("engine.zig").FocusResult;
 const Content = @import("content").Content;
@@ -411,7 +411,7 @@ pub const Kernel = struct {
         if ((try self.engine.measure(trial, minimal, current.role)).violation) |pending_limit| {
             if (!history.hasToolRoundToKeep()) return requestOverLimit(work, pending_limit);
             // The tool exchange and unanswered observations exceed the limit
-            // together. Keep the observations intact and include the exchange in the reflection.
+            // together. Keep the observations intact and include the exchange in the continuity request.
             scope = .keep_pending_observations;
             minimal = try history.continuationRequest(trial, current, &.{}, scope);
             if ((try self.engine.measure(trial, minimal, current.role)).violation) |observations_limit|
@@ -430,7 +430,7 @@ pub const Kernel = struct {
             }
         }
 
-        const compacted = if (history.hasReflectionHistory(scope))
+        const compacted = if (history.hasHistoryToCompact(scope))
             try self.compactRequest(a, work, history, current, scope, .{ .limit = queued })
         else
             requestOverLimit(work, limit);
@@ -469,12 +469,12 @@ pub const Kernel = struct {
     }
 
     fn compactRequest(self: *Kernel, a: Allocator, work: Work, history: *Context, current: Input.Current, scope: Context.CompactionScope, trigger: CompactionTrigger) !FocusResult([]const Model.Item) {
-        var rejection: ?Reflection.Rejection = null;
+        var rejection: ?Compaction.Rejection = null;
         const retry: Engine.Retry = if (trigger == .limit) .wait_for_service else .single_attempt;
         const attempts: usize = if (trigger == .limit) 2 else 1;
         for (0..attempts) |_| {
             const snapshot = try self.compactionSnapshot(a, work.session);
-            switch (try Reflection.reflect(self.engine, a, history, snapshot, scope, rejection, retry)) {
+            switch (try Compaction.requestNote(self.engine, a, history, snapshot, scope, rejection, retry)) {
                 .interrupted => |reason| return .{ .interrupted = reason },
                 .rejected => |reason| rejection = reason,
                 .continuity => |continuity| {
@@ -815,8 +815,8 @@ test "core startup reports the outgoing registration of each runtime" {
         try testing.expectEqualDeep(ids, startup.correspondents.?);
         if (ids.len == 0) {
             const snapshot = try kernel.compactionSnapshot(a, work.session);
-            const reflection = try history.reflectionRequest(a, snapshot, "Reflect.", .keep_latest_tool_round);
-            try testing.expect(std.mem.indexOf(u8, reflection[reflection.len - 1].message.text, marker) != null);
+            const note = try history.continuityRequest(a, snapshot, "Write a note.", .keep_latest_tool_round);
+            try testing.expect(std.mem.indexOf(u8, note[note.len - 1].message.text, marker) != null);
         }
         try SubscriptionFixture.finish(&kernel, work, &history);
     }
@@ -973,10 +973,10 @@ test "ordinary turns refresh current connection status and give observations pri
     try testing.expect(std.mem.indexOf(u8, constrained_turn, "subscriptions_without_listeners:") == null);
 
     const snapshot = try kernel.compactionSnapshot(a, core.work.session);
-    const reflection = try history.reflectionRequest(a, snapshot, "Reflect.", .keep_latest_tool_round);
-    const reflection_turn = reflection[reflection.len - 1].message.text;
-    try testing.expect(std.mem.indexOf(u8, reflection_turn, "channels_without_receivers:") == null);
-    try testing.expect(std.mem.indexOf(u8, reflection_turn, "subscriptions_without_listeners:") == null);
+    const note = try history.continuityRequest(a, snapshot, "Write a note.", .keep_latest_tool_round);
+    const continuity_turn = note[note.len - 1].message.text;
+    try testing.expect(std.mem.indexOf(u8, continuity_turn, "channels_without_receivers:") == null);
+    try testing.expect(std.mem.indexOf(u8, continuity_turn, "subscriptions_without_listeners:") == null);
 
     // A damaged registration is a store failure, independent of listener presence.
     try store.db.execNoArgs(
@@ -1341,8 +1341,8 @@ test "compaction gives a complete fresh exchange and observation room beyond the
         hard_limit: u64,
         older_bytes: u64,
         continuity_bytes: u64,
-        reflections: usize = 0,
-        reflection_saw_omission: bool = false,
+        note_requests: usize = 0,
+        note_request_saw_omission: bool = false,
         outcome: enum { success, rejection, outage } = .success,
 
         fn measure(context: *anyopaque, _: Allocator, request: Model.Request) anyerror!Model.Measurement {
@@ -1369,14 +1369,14 @@ test "compaction gives a complete fresh exchange and observation room beyond the
             const self: *@This() = @ptrCast(@alignCast(context));
             try testing.expectEqual(@as(usize, 0), request.tools.len);
             const turn = request.history[request.history.len - 1].message.text;
-            try testing.expect(std.mem.indexOf(u8, turn, "\nquiet_reflection:") != null);
+            try testing.expect(std.mem.indexOf(u8, turn, "\ncontinuity_request:") != null);
             for (request.history) |item| {
                 if (item == .message) try testing.expect(std.mem.indexOf(u8, item.message.text, "large observation marker") == null);
                 if (item != .tool_result) continue;
                 try testing.expect(item.tool_result.content.parts[0] == .text);
-                self.reflection_saw_omission = true;
+                self.note_request_saw_omission = true;
             }
-            self.reflections += 1;
+            self.note_requests += 1;
             return switch (self.outcome) {
                 .success => .{ .response = .{ .output = &.{}, .calls = &.{}, .text = "I told the correspondent I would return." } },
                 .rejection => .{ .rejected = .request_rejected },
@@ -1401,11 +1401,11 @@ test "compaction gives a complete fresh exchange and observation room beyond the
         kept_image: bool = true,
         observed_tokens: ?u64 = null,
         compact_at_bytes: u64 = 4,
-        reflections: usize = 1,
+        note_requests: usize = 1,
     };
     for ([_]Case{
         .{ .ceiling = 40 },
-        .{ .ceiling = 40, .compact_at_bytes = 6, .compacted = false, .reflections = 0 },
+        .{ .ceiling = 40, .compact_at_bytes = 6, .compacted = false, .note_requests = 0 },
         .{ .ceiling = 40, .outcome = .outage, .compacted = false },
         .{ .ceiling = 40, .continuity_bytes = 5, .compacted = false },
         .{ .ceiling = 40, .observed_tokens = 8, .compact_at_bytes = 100 },
@@ -1413,7 +1413,7 @@ test "compaction gives a complete fresh exchange and observation room beyond the
         // With the new continuity record, only the pending exchange fits.
         .{ .ceiling = 16, .older_bytes = 8, .continuity_bytes = 4, .delivered = false },
         .{ .ceiling = 16, .outcome = .rejection, .compacted = false, .delivered = false },
-        .{ .ceiling = 15, .compacted = false, .delivered = false, .reflections = 0 },
+        .{ .ceiling = 15, .compacted = false, .delivered = false, .note_requests = 0 },
         .{ .ceiling = 14, .delivered = false },
         .{ .ceiling = 8, .kept_image = false },
     }) |case| {
@@ -1455,8 +1455,8 @@ test "compaction gives a complete fresh exchange and observation room beyond the
         kernel.limits.compact_at_bytes = case.compact_at_bytes;
         kernel.limits.compact_at_tokens = 8;
         const input = (try kernel.prepareRequest(a, work, &history)).ready;
-        try testing.expectEqual(case.reflections, model.reflections);
-        try testing.expectEqual(!case.kept_image, model.reflection_saw_omission);
+        try testing.expectEqual(case.note_requests, model.note_requests);
+        try testing.expectEqual(!case.kept_image, model.note_request_saw_omission);
         const turn = input[input.len - 1].message.text;
         try testing.expectEqual(case.delivered, std.mem.indexOf(u8, turn, "large observation marker") != null);
         if (case.kept_image) {
@@ -1518,13 +1518,13 @@ test "an empty completion closes admitted work before retrying an oversized wait
     try testing.expect(!completed.hasPendingContinuation());
 }
 
-test "a lone continuity record is replaced only by a usable reflection that makes room" {
+test "a lone continuity record is replaced only by a usable note that makes room" {
     const testing = std.testing;
     const Attempt = struct { response: Model.Response, feedback: ?[]const u8 = null };
     const Stub = struct {
         limit: u64,
         attempts: []const Attempt,
-        reflections: usize = 0,
+        note_requests: usize = 0,
 
         fn measure(context: *anyopaque, _: Allocator, request: Model.Request) anyerror!Model.Measurement {
             const self: *@This() = @ptrCast(@alignCast(context));
@@ -1545,9 +1545,9 @@ test "a lone continuity record is replaced only by a usable reflection that make
             try testing.expect(std.mem.indexOf(u8, request.history[1].message.text, "Earlier commitments") != null);
             try testing.expect(std.mem.indexOf(u8, request.history[2].message.text, "Incoming letter") == null);
             try testing.expectEqual(0, request.tools.len);
-            try testing.expect(self.reflections < self.attempts.len);
-            const attempt = self.attempts[self.reflections];
-            self.reflections += 1;
+            try testing.expect(self.note_requests < self.attempts.len);
+            const attempt = self.attempts[self.note_requests];
+            self.note_requests += 1;
             if (attempt.feedback) |feedback| {
                 try testing.expect(std.mem.indexOf(u8, request.history[2].message.text, feedback) != null);
             }
@@ -1556,7 +1556,7 @@ test "a lone continuity record is replaced only by a usable reflection that make
     };
     const shorter_note = "Prior commitments, condensed.";
     const tool_call: Model.Response = .{ .output = &.{}, .calls = &.{.{
-        .call_id = "reflect-tool",
+        .call_id = "note-tool",
         .name = "no_such_tool",
         .arguments = "{}",
     }}, .text = "I would rather call a tool." };
@@ -1569,16 +1569,16 @@ test "a lone continuity record is replaced only by a usable reflection that make
         .{ .limit = 64 },
         .{ .limit = 32, .attempts = &.{
             .{ .response = .{ .output = &.{}, .calls = &.{}, .text = " \n\t" } },
-            .{ .response = .{ .output = &.{}, .calls = &.{}, .text = shorter_note }, .feedback = "Leave a brief reflection in your own words." },
+            .{ .response = .{ .output = &.{}, .calls = &.{}, .text = shorter_note }, .feedback = "Write the note itself in the reply text." },
         } },
         .{ .limit = 8, .interruption = "The context was too large to continue." },
-        .{ .limit = 32, .interruption = "The quiet reflection returned a tool call.", .attempts = &.{
+        .{ .limit = 32, .interruption = "The continuity request returned a tool call.", .attempts = &.{
             .{ .response = tool_call },
-            .{ .response = tool_call, .feedback = "Write your reflection directly." },
+            .{ .response = tool_call, .feedback = "Tools are unavailable in this request. Return your note as text." },
         } },
         .{ .limit = 32, .interruption = "The context was too large to continue.", .attempts = &.{
             .{ .response = too_large },
-            .{ .response = too_large, .feedback = "Leave yourself a shorter note." },
+            .{ .response = too_large, .feedback = "Write a shorter note to leave room for your next turn." },
         } },
     };
     for (cases) |case| {
@@ -1622,7 +1622,7 @@ test "a lone continuity record is replaced only by a usable reflection that make
 
         const saves = fixture.storage.saves;
         const result = try kernel.prepareRequest(a, work, &history);
-        try testing.expectEqual(case.attempts.len, stub.reflections);
+        try testing.expectEqual(case.attempts.len, stub.note_requests);
         if (case.interruption) |reason| {
             try testing.expect(result == .interrupted);
             try testing.expectEqualStrings(reason, result.interrupted);
@@ -1646,7 +1646,7 @@ test "a fork continues with its first assignment and applies the ordinary compac
     ;
     const Stub = struct {
         limit: u64,
-        reflections: usize = 0,
+        note_requests: usize = 0,
 
         fn measure(context: *anyopaque, _: Allocator, request: Model.Request) anyerror!Model.Measurement {
             const self: *@This() = @ptrCast(@alignCast(context));
@@ -1678,7 +1678,7 @@ test "a fork continues with its first assignment and applies the ordinary compac
             try testing.expect(inherited_reply);
             const turn = request.history[request.history.len - 1].message.text;
             try testing.expect(std.mem.indexOf(u8, turn, "inherited_history: true") != null);
-            self.reflections += 1;
+            self.note_requests += 1;
             return .{ .response = .{ .output = &.{}, .calls = &.{}, .text = "I inherit the core's interest in the plan." } };
         }
     };
@@ -1720,7 +1720,7 @@ test "a fork continues with its first assignment and applies the ordinary compac
         defer history.deinit();
 
         const result = try kernel.prepareRequest(a, assignment, &history);
-        try testing.expectEqual(@as(usize, @intFromBool(case.compacted)), stub.reflections);
+        try testing.expectEqual(@as(usize, @intFromBool(case.compacted)), stub.note_requests);
         if (case.limit == 5) {
             try testing.expect(result == .interrupted);
             try testing.expect(!assignment.activation.admitted);
@@ -1739,36 +1739,36 @@ test "a fork continues with its first assignment and applies the ordinary compac
 
 test "restart keeps checkpointed continuity and observations when mail acknowledgement fails" {
     const testing = std.testing;
-    const reflection = "  I told the correspondent I would return.\n\nRead the latest letter.\n";
-    const reflection_output = "Native reflection output";
+    const note = "  I told the correspondent I would return.\n\nRead the latest letter.\n";
+    const compaction_output = "Native compaction output";
     const Stub = struct {
         pending: bool = false,
 
         fn measure(_: *anyopaque, _: Allocator, request: Model.Request) anyerror!Model.Measurement {
-            const has_reflection = request.history[1] == .message and std.mem.indexOf(u8, request.history[1].message.text, "I told the correspondent I would return.") != null;
-            return .{ .bytes = if (has_reflection) 24 else 32 };
+            const has_note = request.history[1] == .message and std.mem.indexOf(u8, request.history[1].message.text, "I told the correspondent I would return.") != null;
+            return .{ .bytes = if (has_note) 24 else 32 };
         }
 
         fn next(context: *anyopaque, _: Allocator, request: Model.Request) anyerror!Model.Outcome {
             const self: *@This() = @ptrCast(@alignCast(context));
             var observations: usize = 0;
             var callbacks: usize = 0;
-            var has_reflection_turn = false;
+            var has_continuity_request = false;
             for (request.history) |item| switch (item) {
                 .message => |message| {
                     observations += std.mem.count(u8, message.text, "Original question");
                     callbacks += std.mem.count(u8, message.text, "Build finished");
-                    has_reflection_turn = has_reflection_turn or std.mem.indexOf(u8, message.text, "\nquiet_reflection:") != null;
+                    has_continuity_request = has_continuity_request or std.mem.indexOf(u8, message.text, "\ncontinuity_request:") != null;
                 },
-                .continuation => |value| try testing.expect(!std.mem.eql(u8, value, reflection_output)),
+                .continuation => |value| try testing.expect(!std.mem.eql(u8, value, compaction_output)),
                 .tool_result => {},
             };
-            try testing.expectEqual(!self.pending, has_reflection_turn);
+            try testing.expectEqual(!self.pending, has_continuity_request);
             if (!self.pending) {
                 try testing.expectEqual(@as(usize, 0), observations);
                 try testing.expectEqual(@as(usize, 0), callbacks);
                 self.pending = true;
-                return .{ .response = .{ .output = &.{.{ .continuation = reflection_output }}, .calls = &.{}, .text = reflection } };
+                return .{ .response = .{ .output = &.{.{ .continuation = compaction_output }}, .calls = &.{}, .text = note } };
             }
             try testing.expectEqual(@as(usize, 1), observations);
             try testing.expectEqual(@as(usize, 1), callbacks);
@@ -1830,31 +1830,42 @@ test "restart keeps checkpointed continuity and observations when mail acknowled
     defer restored.sessions.endWorker(work.session);
     var history = try restored.sessions.snapshot(work.session);
     defer history.deinit();
-    try testing.expectEqualStrings(reflection, history.records()[0].record.continuity.text);
+    try testing.expectEqualStrings(note, history.records()[0].record.continuity.text);
     try testing.expectEqual(null, try restored.respond(work));
     try testing.expect(!stub.pending);
 }
 
-test "an activity keeps recent completed exchanges intact after a quiet reflection" {
+test "successive activity compactions revisit the prior note and keep recent exchanges intact" {
     const testing = std.testing;
     const older = "Earlier activity exchange";
-    const reflection = "I still care about the plan.\n\nTest the proposed change.";
+    const note = "I still care about the plan.\n\nTest the proposed change.";
+    const next_note = "I still care about the plan.";
+    const routine: Model.Item = .{ .continuation = "Checked the build status" };
     const recent = [_]Model.Item{
         .{ .continuation = "Read the document" },
         .{ .tool_result = .{ .call_id = "document", .content = .{ .parts = &.{.{ .file_reference = "file-ref" }} } } },
         .{ .continuation = "Latest activity exchange" },
     };
     const ModelStub = struct {
+        note_requests: usize = 0,
+
         fn measure(_: *anyopaque, _: Allocator, request: Model.Request) anyerror!Model.Measurement {
             return .{ .bytes = request.history.len };
         }
 
-        fn next(_: *anyopaque, _: Allocator, request: Model.Request) anyerror!Model.Outcome {
+        fn next(context: *anyopaque, _: Allocator, request: Model.Request) anyerror!Model.Outcome {
+            const self: *@This() = @ptrCast(@alignCast(context));
             const turn = request.history[request.history.len - 1].message.text;
-            try testing.expect(std.mem.indexOf(u8, turn, "\nquiet_reflection:") != null);
+            try testing.expect(std.mem.indexOf(u8, turn, "\ncontinuity_request:") != null);
             try testing.expect(std.mem.indexOf(u8, turn, "inherited_history:") == null);
-            try testing.expectEqualStrings(older, request.history[request.history.len - 2].continuation);
-            return .{ .response = .{ .output = &.{}, .calls = &.{}, .text = reflection } };
+            self.note_requests += 1;
+            if (self.note_requests == 1) {
+                try testing.expectEqualStrings(older, request.history[request.history.len - 2].continuation);
+                return .{ .response = .{ .output = &.{}, .calls = &.{}, .text = note } };
+            }
+            try testing.expect(std.mem.indexOf(u8, request.history[1].message.text, next_note) != null);
+            try testing.expectEqualDeep(recent[0..2], request.history[2 .. request.history.len - 1]);
+            return .{ .response = .{ .output = &.{}, .calls = &.{}, .text = next_note } };
         }
     };
 
@@ -1884,12 +1895,20 @@ test "an activity keeps recent completed exchanges intact after a quiet reflecti
     try history.appendBatch(recent[0..1], recent[1..2]);
     try history.appendBatch(recent[2..], &.{});
 
-    engine.model.vtable = &.{ .next = ModelStub.next, .measure = ModelStub.measure, .prepareToolResult = undefined };
+    var stub: ModelStub = .{};
+    engine.model = .{ .context = &stub, .vtable = &.{ .next = ModelStub.next, .measure = ModelStub.measure, .prepareToolResult = undefined } };
     kernel.limits.compact_at_bytes = 4;
     const input = (try kernel.prepareRequest(a, activity, &history)).ready;
     try testing.expectEqual(@as(u64, 1), history.scope.epoch);
     try testing.expectEqualDeep(recent[0..], input[2 .. input.len - 1]);
-    try testing.expectEqualStrings(reflection, history.records()[0].record.continuity.text);
+    try testing.expectEqualStrings(note, history.records()[0].record.continuity.text);
+
+    try history.appendBatch(&.{routine}, &.{});
+    const resumed = (try kernel.prepareRequest(a, activity, &history)).ready;
+    try testing.expectEqual(@as(usize, 2), stub.note_requests);
+    try testing.expectEqual(@as(u64, 2), history.scope.epoch);
+    try testing.expectEqualDeep(&[_]Model.Item{ recent[2], routine }, resumed[2 .. resumed.len - 1]);
+    try testing.expectEqualStrings(next_note, history.records()[0].record.continuity.text);
 }
 
 test "restart restores a channel after its activity ends until the channel is closed" {

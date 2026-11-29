@@ -50,7 +50,7 @@ Set connection addresses, identities, and storage paths for the chosen deploymen
 | `LLM_REQUEST_TIMEOUT_MS` | Time limit for one inference attempt or one file upload, including upload negotiation | `600000` (10 minutes) |
 | `LLM_CORE_REASONING_EFFORT` | Reasoning effort for ordinary requests from the main focus | `low` |
 | `LLM_ACTIVITY_REASONING_EFFORT` | Reasoning effort for ordinary activity-session requests | `max` |
-| `LLM_COMPACTION_REASONING_EFFORT` | Reasoning effort used during quiet reflection | `max` |
+| `LLM_COMPACTION_REASONING_EFFORT` | Reasoning effort for writing a continuity note | `max` |
 | `DEEPSEEK_API_KEY` | DeepSeek Fetch credential for [web page access](#web-page-access) | Web page retrieval disabled |
 | `CONTEXT_COMPACT_AT_TOKENS` | Input-token threshold for soft compaction | `262144` |
 | `CONTEXT_COMPACT_AT_BYTES` | Fallback threshold for soft compaction, in encoded request bytes | `1048576` (1 MiB) |
@@ -84,19 +84,19 @@ Ivenna sends supported image references to the configured model service for retr
 
 ### Model requests
 
-Ordinary inference and quiet reflection use the same configured model and `LLM_MAX_OUTPUT_TOKENS`. That limit covers reasoning, assistant text, and tool-call arguments. [Inference turns](input.md#inference-turns) · [Quiet reflection](input.md#quiet-reflection-and-resumption)
+Ordinary inference and requests for continuity notes use the same configured model and `LLM_MAX_OUTPUT_TOKENS`. That limit covers reasoning, assistant text, and tool-call arguments. [Inference turns](input.md#inference-turns) · [Continuity and resumption](input.md#continuity-and-resumption)
 
-The main focus defaults to lower reasoning effort for responsive correspondence and coordination. Ordinary activity work defaults to higher effort. Set `LLM_CORE_REASONING_EFFORT` or `LLM_ACTIVITY_REASONING_EFFORT` to tune the corresponding role. `LLM_COMPACTION_REASONING_EFFORT` applies to quiet reflection in either role. Use an effort name supported by your model. Ivenna sends the value as written. [Configuration defaults](#configuration) · [DeepSeek Responses request fields](https://api-docs.deepseek.com/api/create-response/)
+The defaults give the main focus a lower reasoning effort for responsive correspondence and coordination. Set `LLM_CORE_REASONING_EFFORT` for ordinary requests from the main focus and `LLM_ACTIVITY_REASONING_EFFORT` for those from activities. `LLM_COMPACTION_REASONING_EFFORT` controls the effort for writing a continuity note in either role. Ivenna sends each value as written, so use a name your model supports. [Configuration defaults](#configuration) · [DeepSeek Responses request fields](https://api-docs.deepseek.com/api/create-response/)
 
-`LLM_REQUEST_TIMEOUT_MS` applies separately to each inference attempt, including quiet reflection. A temporary outage can therefore delay a decision beyond this timeout. For each file upload, the timeout covers the entire negotiation. [When model work stalls](#when-model-work-stalls) · [File outcomes](content.md#complete-files)
+`LLM_REQUEST_TIMEOUT_MS` applies separately to each inference attempt. An outage can delay a decision beyond the configured timeout when Ivenna retries. For a file upload, the timeout covers the entire negotiation. [When model work stalls](#when-model-work-stalls) · [File outcomes](content.md#complete-files)
 
 ### Context budgets
 
-The soft thresholds let a focus reflect while its ordinary request still fits. `CONTEXT_COMPACT_AT_TOKENS` uses the input token count from the last saved ordinary round. When that count is unavailable, `CONTEXT_COMPACT_AT_BYTES` uses the encoded request size with the older history eligible for reflection. [Compaction triggers and measurements](architecture.md#when-compaction-runs)
+The soft thresholds let a focus write a continuity note while its ordinary request still fits. `CONTEXT_COMPACT_AT_TOKENS` uses the input token count from the last saved ordinary round. When that count is unavailable, `CONTEXT_COMPACT_AT_BYTES` uses the encoded size of an ordinary request built with the history eligible for compaction. [Compaction triggers and measurements](architecture.md#when-compaction-runs)
 
 `CONTEXT_OBSERVATION_BATCH_BYTES` sets the target for encoded bytes added by a batch of new observations. The first observation can exceed that target if the full request fits the adapter's limits. See [how observations are admitted](architecture.md#activation-admission).
 
-For a model with a shared input and output window, reserve `LLM_MAX_OUTPUT_TOKENS` for output. Set the token threshold below the remaining input space to leave room for a complete tool exchange and incoming observations. Evaluate compaction frequency and continuity on representative work. See [DeepSeek model metadata](https://api-docs.deepseek.com/api/list-models/), [evaluating quiet reflection](testing.md#evaluating-quiet-reflection), and [evaluating continuity](testing.md#evaluating-continuity-across-interruptions).
+For a model with a shared input and output window, reserve `LLM_MAX_OUTPUT_TOKENS` for output. Set the token threshold below the remaining input space to leave room for a complete tool exchange and incoming observations. Evaluate compaction frequency and continuity on representative work. See [DeepSeek model metadata](https://api-docs.deepseek.com/api/list-models/), [evaluating compaction](testing.md#evaluating-compaction), and [evaluating continuity](testing.md#evaluating-continuity-across-interruptions).
 
 The adapter checks limits on the complete encoded request and can require compaction before a soft threshold is reached. The model service applies its own limits after processing the input. If either limit pauses a focus, check the kernel log for the reason. [Model request limits](content.md#model-request-checks) · [When model work stalls](#when-model-work-stalls) · [Recovering from an admission failure](#recovering-from-an-admission-failure)
 
@@ -262,7 +262,7 @@ To follow a focus, look for its ID in the kernel's standard error. `retrying inf
 
 For inference HTTP errors, the adapter logs the status and the service's request ID when available. It also logs a usable error code from an HTTP 400 or 429 response. Include the request ID when contacting the model provider about a rejection.
 
-- **Temporary outage.** The kernel retries ordinary inference and reflections needed to resolve a hard limit. During soft compaction, a temporary failure returns control to the ordinary request. The first retry wait is 250–500 milliseconds. The range doubles after each failure up to 2.5–5 minutes. A longer delay requested by the service in `Retry-After` takes precedence. Retries reuse completed tool results. A lost model response can still incur charges.
+- **Temporary outage.** The kernel retries ordinary inference and continuity requests needed to resolve a hard limit. During soft compaction, a temporary failure returns control to the ordinary request. The first retry wait is 250–500 milliseconds. The range doubles after each failure up to 2.5–5 minutes. A longer delay requested by the service in `Retry-After` takes precedence. Retries reuse completed tool results. A lost model response can still incur charges.
 - **Interrupted focus.** A rejected request or an unusable response pauses the focus with its history intact. This includes letters saved and acknowledged before inference, even if the model service rejects the request for exceeding its token window. Another observation can resume the focus, and the main focus receives a notice if an activity was interrupted. If HTTP 403 or 404 recurs across focuses, check model access and `LLM_BASE_URL`.
 - **Kernel exit.** A shared failure on the inference endpoint, such as HTTP 401, exhausted account quota, or an incompatible protocol, closes reception and stops the kernel. Correct the reported problem before restarting. See [model transport](architecture.md#model-transport).
 

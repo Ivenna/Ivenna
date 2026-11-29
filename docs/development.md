@@ -52,16 +52,16 @@ Review model-facing text in a complete request for the focus and turn you are ch
 
 | Resource | Purpose |
 | --- | --- |
-| [system.md](../packages/agent/src/system.md) | Orientation included in every inference request |
-| [quiet_reflection.md](../packages/agent/src/quiet_reflection.md) | Instructions specific to the reflection turn and its note |
+| [system.md](../packages/agent/src/system.md) | Shared orientation and cues for managing memory in ordinary work |
+| [continuity.md](../packages/agent/src/continuity.md) | Note-writing instructions sent only during compaction |
 | [Agent tools](../packages/agent/src/tools.json) | Send messages, manage channels and subscriptions, and open focuses |
 | [Host tools](../packages/host/src/tools.json) | Host shell actions, invocation parameters, and results |
 | [Resource reader](../packages/resources/src/tools.json) | Locations, views, and read windows. When web access is enabled, the [DeepSeek Fetch client](../packages/resources/src/deepseek.zig) supplies the service and billing notice. |
 | [Memory tools](../packages/memory/src/tools.json) | Memory actions, invocation parameters, and results |
 
-Keep shared orientation in the system prompt and instructions for the continuity note in the reflection prompt. Put the action and its effects in the tool description. Use the tool schema for allowed values, bounds, and defaults, with the same rules in the implementation. When a tool offers to send material to a service, explain the destination and potential charge where the focus makes that choice. Keep service setup and charges for ordinary reads in the running guide. [Quiet reflection and resumption](input.md#quiet-reflection-and-resumption) · [Tool content](content.md) · [Running guide](running.md)
+Tool descriptions explain what an action does and what effect it has. Tool schemas specify allowed values, bounds, and defaults, with the same rules in the implementation. When a tool can send material to a service, explain the destination and potential charge where the focus makes that choice. Keep service setup and ordinary read charges in the running guide. [Tool content](content.md) · [Running guide](running.md)
 
-Use observations and tool results to convey what happened, which effects are confirmed, and what remains uncertain. When asking for a revision, say what the focus can change. If a continuity note leaves too little room to continue, ask for a shorter account and leave the choice of content to Ivenna. Keep the measured size and limit in operator logs with other runtime diagnostics.
+Use observations and tool results to convey what happened, which effects are confirmed, and what remains uncertain. Keep feedback on an unusable continuity note with the code that checks it. If the note leaves too little room to continue, ask for a shorter account and leave the choice of content to Ivenna. Log the measured size and limit for operators. [Compaction feedback](../packages/agent/src/compaction.zig) · [Continuity and resumption](input.md#continuity-and-resumption)
 
 Keep capability tool declarations with their implementation and register capabilities through `Tools`. The agent uses the same role selection for declaration and invocation. Agent-owned action recognition, typed arguments, and role selection live together in [tools.zig](../packages/agent/src/tools.zig). The kernel owns the actions' effects.
 
@@ -73,11 +73,11 @@ Match ownership to lifetime. A capability can start work that outlives the invok
 
 Persist the receiving focus before returning a callback or subscription reference. The host adapter registers command completions through the calling session's registrar. A report can outlive its subscription, so its destination must remain available after withdrawal. [Callback registration](architecture.md#event-sources-and-callback-admission) · [Subscription delivery](architecture.md#subscription-delivery)
 
-Keep a session's identity independent of context residency, and retain its history for as long as it can resume. When handling a failure, consider what repeating the operation would do. A fresh inference can revise an unusable reflection. A command that already ran has an outcome to preserve. See [runtime availability](design.md#runtime-availability).
+Keep a session's identity independent of context residency, and retain its history for as long as it can resume. When handling a failure, consider what repeating the operation would do. A fresh inference can revise an unusable continuity note. A command that already ran has an outcome to preserve. See [runtime availability](design.md#runtime-availability).
 
 ### Working history
 
-Context owns the observations, complete model/tool exchanges, and continuity notes retained for continued reasoning. Admission retains observations, and round commit retains complete exchanges. Candidate measurement leaves history unchanged. The runtime carries sampled state into a continuity note independently of the focus's writing. Follow [message assembly](architecture.md#working-history-and-user-messages) and the [reflection contract](input.md#quiet-reflection-and-resumption) when changing that boundary.
+Context owns the observations, complete model/tool exchanges, and continuity notes retained for continued reasoning. Admission retains observations, and round commit retains complete exchanges. Candidate measurement leaves history unchanged. Attach sampled state to the continuity record alongside the focus's text. See [message assembly](architecture.md#working-history-and-user-messages) and the [continuity record](input.md#continuity-notes).
 
 Trace changed state from the operation that commits it to the startup path that restores it. The saved context, admitted observations, and pending registrations must remain consistent in the checkpoint startup selects, including when a write succeeds and confirmation fails. See the [recovery state inventory](architecture.md#recovery-state) and [storage contract](../packages/agent_contracts/src/history.zig).
 

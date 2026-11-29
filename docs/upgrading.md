@@ -1,14 +1,26 @@
 # Upgrading Ivenna
 
+## From a build that saves continuity notes
+
+Stop the kernel, install the updated executable, and start it with your existing deployment configuration. The updated kernel reads the existing continuity records from working history. [Stopping and restarting](running.md#stopping-and-restarting) · [Saving and restoration](architecture.md#saving-and-restoration)
+
 ## Resuming with continuity notes
+
+Use these steps when upgrading from a build that saved handovers.
 
 1. Stop the kernel and independent subscription listeners. Keep the previous executable with a matched backup of the mailbox, instance database, and any listener state. [Backups and transfers](running.md#backups-and-transfers)
 2. If your deployment predates receiver and listener sessions, update those clients and recover the source positions and reminder details you want to carry forward. [Moving to sessions](#moving-receivers-and-listeners-to-sessions)
 3. Install the updated executable and run `ivenna serve` with the existing configuration, mailbox, data directory, and memory workspace. Wait for reception to open before starting listeners with the updated executable. [Checking readiness](running.md#service-status-and-reception)
 
-Startup updates the instance database's migration format before reception opens. Once the migration commits, roll back by restoring the matched backup and running the previous executable. This applies even before the first quiet reflection. [Instance database](architecture.md#instance-database) · [Restore an instance](running.md#backups-and-transfers)
+Startup updates the instance database's migration format before reception opens. Once the migration commits, roll back by restoring the matched backup and running the previous executable, even if the runtime has yet to write its first continuity note. [Instance database](architecture.md#instance-database) · [Restore an instance](running.md#backups-and-transfers)
 
-The updated kernel restores earlier handovers as continuity notes. Programs reading captured inference input should use `continuity.text` in place of `handover.summary` and read `current.role` as `main` for the focus with ID `core-1`. [Continuity notes](input.md#continuity-notes) · [Inference turns](input.md#inference-turns) · [Earlier history formats](architecture.md#saving-and-restoration)
+The updated kernel restores earlier handovers as continuity notes. [Earlier history formats](architecture.md#saving-and-restoration)
+
+## Updating captured continuity requests
+
+Read temporary requests for a note under `continuity_request`. Earlier builds used `quiet_reflection`, or `summarize` in builds that saved handovers. [Inference turns](input.md#inference-turns)
+
+Read the retained note from `continuity.text`. Earlier handover builds used `handover.summary`. The `current.role` value for `core-1` is `main`. [Continuity notes](input.md#continuity-notes) · [Inference turns](input.md#inference-turns)
 
 ## Moving receivers and listeners to sessions
 
@@ -55,7 +67,7 @@ To roll back after the update writes records in the new encoding, stop the kerne
 
 ## Adopting the new reasoning defaults
 
-The earlier `.env.example` set `LLM_ACTIVITY_REASONING_EFFORT=high` explicitly. Remove that override from the kernel's launch environment to use the current default, or keep it to continue ordinary activity work at `high`. To use `high` for quiet reflection, set `LLM_COMPACTION_REASONING_EFFORT=high`. Restart with the chosen settings. [Configuration defaults](running.md#configuration) · [Loading the local environment](../dev/README.md#configuration)
+The earlier `.env.example` set `LLM_ACTIVITY_REASONING_EFFORT=high` explicitly. Remove that override from the kernel's launch environment to use the current default, or keep it to continue ordinary activity work at `high`. To use `high` when the focus writes a continuity note, set `LLM_COMPACTION_REASONING_EFFORT=high`. Restart with the chosen settings. [Configuration defaults](running.md#configuration) · [Loading the local environment](../dev/README.md#configuration)
 
 ## Upgrading to saved session progress
 

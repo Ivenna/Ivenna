@@ -25,7 +25,7 @@ The result gives the new `focus_id`. The activity focus can receive messages onc
 {"result":{"focus_id":"practice-2"}}
 ```
 
-The activity inherits the main focus's retained history through the end of the opening round, including results from tools called after `open_focus`. The supplied `task` arrives as the activity's first new observation, `assignment`. The activity can reflect on inherited history before its first ordinary request, which still carries the original assignment. [Assignment fields](input.md#assignments-and-reports) · [Quiet reflection and resumption](input.md#quiet-reflection-and-resumption)
+The activity inherits the main focus's retained history through the end of the opening round, including results from tools called after `open_focus`. The supplied `task` arrives as the activity's first new observation, `assignment`. If inherited history needs compaction first, the activity can write a continuity note from it and still receive the original assignment in its first ordinary request. [Assignment fields](input.md#assignments-and-reports) · [Continuity and resumption](input.md#continuity-and-resumption)
 
 The activity adds to its own working history. What it says can reach the main focus alongside the main focus's other observations. [Activity expressions](#activity-expressions)
 
@@ -66,7 +66,7 @@ Arrange the listener and give it the `subscription_id`. The focus that registere
 
 A newly queued report can wake a sleeping focus. A working focus can receive several reports alongside other observations after its current round. Reports left out of that input stay queued. [Subscription observations](input.md#subscription-observations)
 
-Subscriptions survive sleep and restart. An ordinary turn can flag a subscription with no connected listener. Quiet reflection can carry its registered description forward with the note. [Listener sessions in the current turn](input.md#channel-receivers-and-subscription-listeners) · [Sampled state](input.md#sampled-state)
+Subscriptions survive sleep and restart. An ordinary turn can flag an active subscription with no connected listener. See [connection status in ordinary turns](input.md#channel-receivers-and-subscription-listeners) and [registrations sampled during compaction](input.md#sampled-state).
 
 ### Withdrawing a subscription
 
@@ -98,7 +98,7 @@ One input can carry reports from several activities alongside other observations
 
 An activity focus can pause when its next request cannot fit, when the service rejects it, or when the response is unusable. The main focus receives a [`focus_interrupted` observation](input.md#activity-interruptions) with the reason. The activity focus keeps its working history, queued observations, and registrations. An explicit message, a command completion, or a new subscription report can resume it.
 
-If a waiting observation makes a request too large, the runtime can continue pending work that fits while the observation stays queued. See [how the runtime continues after compaction](architecture.md#resuming-after-quiet-reflection).
+If a waiting observation makes a request too large, the runtime can continue pending work that fits while the observation stays queued. See [how the runtime continues after compaction](architecture.md#resuming-after-compaction).
 
 ## Activity completion
 
