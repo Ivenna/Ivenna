@@ -1847,7 +1847,7 @@ test "successive activity compactions revisit the prior note and keep recent exc
         .{ .continuation = "Latest activity exchange" },
     };
     const ModelStub = struct {
-        note_requests: usize = 0,
+        previous_note: ?[]const u8 = null,
 
         fn measure(_: *anyopaque, _: Allocator, request: Model.Request) anyerror!Model.Measurement {
             return .{ .bytes = request.history.len };
@@ -1857,15 +1857,13 @@ test "successive activity compactions revisit the prior note and keep recent exc
             const self: *@This() = @ptrCast(@alignCast(context));
             const turn = request.history[request.history.len - 1].message.text;
             try testing.expect(std.mem.indexOf(u8, turn, "\ncontinuity_request:") != null);
-            try testing.expect(std.mem.indexOf(u8, turn, "inherited_history:") == null);
-            self.note_requests += 1;
-            if (self.note_requests == 1) {
-                try testing.expectEqualStrings(older, request.history[request.history.len - 2].continuation);
-                return .{ .response = .{ .output = &.{}, .calls = &.{}, .text = note } };
+            if (self.previous_note) |previous| {
+                try testing.expectEqualStrings(previous, request.history[1].message.text);
+                try testing.expectEqualDeep(recent[0..2], request.history[2 .. request.history.len - 1]);
+                return .{ .response = .{ .output = &.{}, .calls = &.{}, .text = next_note } };
             }
-            try testing.expect(std.mem.indexOf(u8, request.history[1].message.text, next_note) != null);
-            try testing.expectEqualDeep(recent[0..2], request.history[2 .. request.history.len - 1]);
-            return .{ .response = .{ .output = &.{}, .calls = &.{}, .text = next_note } };
+            try testing.expectEqualStrings(older, request.history[request.history.len - 2].continuation);
+            return .{ .response = .{ .output = &.{}, .calls = &.{}, .text = note } };
         }
     };
 
@@ -1901,14 +1899,19 @@ test "successive activity compactions revisit the prior note and keep recent exc
     const input = (try kernel.prepareRequest(a, activity, &history)).ready;
     try testing.expectEqual(@as(u64, 1), history.scope.epoch);
     try testing.expectEqualDeep(recent[0..], input[2 .. input.len - 1]);
-    try testing.expectEqualStrings(note, history.records()[0].record.continuity.text);
+    const first_record = history.records()[0].record;
+    try testing.expectEqualStrings(note, first_record.continuity.text);
+    const previous_note = try Input.renderRecord(a, first_record);
+    try testing.expectEqualStrings(previous_note, input[1].message.text);
+    stub.previous_note = previous_note;
 
     try history.appendBatch(&.{routine}, &.{});
     const resumed = (try kernel.prepareRequest(a, activity, &history)).ready;
-    try testing.expectEqual(@as(usize, 2), stub.note_requests);
     try testing.expectEqual(@as(u64, 2), history.scope.epoch);
     try testing.expectEqualDeep(&[_]Model.Item{ recent[2], routine }, resumed[2 .. resumed.len - 1]);
-    try testing.expectEqualStrings(next_note, history.records()[0].record.continuity.text);
+    const second_record = history.records()[0].record;
+    try testing.expectEqualStrings(next_note, second_record.continuity.text);
+    try testing.expectEqualStrings(try Input.renderRecord(a, second_record), resumed[1].message.text);
 }
 
 test "restart restores a channel after its activity ends until the channel is closed" {

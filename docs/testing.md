@@ -57,11 +57,11 @@ Use the [subscription walkthrough](../dev/README.md#trying-a-subscription-listen
 
 ### Evaluating compaction
 
-Use a disposable instance and a scripted Responses endpoint that returns a known note. Inspect what the kernel carries into ordinary work. [Continuity and resumption](input.md#continuity-and-resumption)
+Set `LLM_BASE_URL` in a disposable instance to a scripted Responses endpoint that captures requests and returns a short, recognizable note for each continuity request. Lower `CONTEXT_COMPACT_AT_TOKENS` if the endpoint reports input-token usage for ordinary rounds, or `CONTEXT_COMPACT_AT_BYTES` if it omits usage. [Context budgets](running.md#context-budgets)
 
-1. Capture the `continuity_request` turn and the next ordinary request. Check that the ordinary request carries the accepted note in `continuity.text` and represents each admitted observation once in its events. If compaction precedes an activity's first ordinary request, check that the original assignment appears in that request's `events`.
-2. Compare the selected checkpoints before and after compaction. On success, the checkpoint selects a new history segment containing the note, retained exchanges, and admitted observations. If the epoch did not advance, check stderr for a skip or interruption. [Context budgets](running.md#context-budgets) · [Persistent working history](architecture.md#persistent-working-history)
-3. Restart with the same mailbox and instance database. Check what the next ordinary request carries.
+1. Capture the `continuity_request` turn and the next ordinary request. Check that the ordinary request carries the accepted note in `continuity.text` and each newly admitted observation once in the turn's `events`. A waiting activity assignment is one such observation. Observations admitted earlier can appear in retained history. [Continuity and resumption](input.md#continuity-and-resumption)
+2. Compare the selected checkpoints before and after compaction. On success, the checkpoint selects a new history segment containing the note, retained exchanges, and admitted observations. If the epoch did not advance, check whether the threshold was reached and look for a skip or interruption in stderr. [Persistent working history](architecture.md#persistent-working-history)
+3. Restart with the same mailbox and instance database. Confirm that the first request after startup includes the saved note.
 
 If the exercise changes a registration, compare the sample with the registrations and callbacks present at its `observed_at` time. Then check where later callbacks and reports arrive. [Sampled state](input.md#sampled-state)
 
