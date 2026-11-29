@@ -93,7 +93,7 @@ pub const Context = struct {
         return buildRequest(a, self.messages.items, .{ .current = current, .purpose = .{ .work = events } });
     }
 
-    /// The ordinary turn with only the history eligible for reflection.
+    /// The ordinary turn with only the history eligible for compaction.
     pub fn retainedRequest(self: *const Context, a: Allocator, current: Input.Current) ![]const Model.Item {
         const boundary = self.compactionBoundary(.keep_latest_tool_round);
         return buildRequest(a, self.messages.items[0..boundary.message_index], .{ .current = current, .purpose = .{ .work = &.{} } });
@@ -114,7 +114,7 @@ pub const Context = struct {
         return self.compactionBoundary(.keep_latest_tool_round).entry_index != self.entries.items.len;
     }
 
-    pub fn hasReflectionHistory(self: *const Context, compaction_scope: CompactionScope) bool {
+    pub fn hasHistoryToCompact(self: *const Context, compaction_scope: CompactionScope) bool {
         return self.compactionBoundary(compaction_scope).entry_index != 0;
     }
 
@@ -195,8 +195,8 @@ pub const Context = struct {
         return retained;
     }
 
-    /// Assemble the reflection request from selected history and sampled state.
-    pub fn reflectionRequest(self: *const Context, a: Allocator, snapshot: Input.Snapshot, instructions: []const u8, compaction_scope: CompactionScope) ![]Model.Item {
+    /// Assemble the request for a continuity note from selected history and sampled state.
+    pub fn continuityRequest(self: *const Context, a: Allocator, snapshot: Input.Snapshot, instructions: []const u8, compaction_scope: CompactionScope) ![]Model.Item {
         const boundary = self.compactionBoundary(compaction_scope);
         const inherited_history = boundary.entry_index != 0 and boundary.entry_index <= self.inherited_through and switch (self.entries.items[0]) {
             // An activity can have written its own note before admitting the assignment.
@@ -205,7 +205,7 @@ pub const Context = struct {
         };
         return buildRequest(a, self.messages.items[0..boundary.message_index], .{
             .current = snapshot.current,
-            .purpose = .{ .quiet_reflection = .{
+            .purpose = .{ .continuity_request = .{
                 .instructions = instructions,
                 .state = snapshot.state,
                 .inherited_history = inherited_history,
@@ -215,7 +215,7 @@ pub const Context = struct {
 
     /// Replace media affected by an adapter limit while keeping source descriptions.
     /// Return true when a request item changed. The retained history stays intact.
-    pub fn replaceReflectionMedia(a: Allocator, messages: []Model.Item, limit: @FieldType(Model.Limit, "kind")) !bool {
+    pub fn omitCompactionMedia(a: Allocator, messages: []Model.Item, limit: @FieldType(Model.Limit, "kind")) !bool {
         var replaced = false;
         for (messages) |*item| {
             if (item.* != .tool_result) continue;
@@ -223,8 +223,8 @@ pub const Context = struct {
             for (item.tool_result.content.parts, 0..) |part, index| {
                 const note = switch (part) {
                     .text => continue,
-                    .image => if (limit == .files) continue else "[Image unavailable during this reflection.]",
-                    .file_reference => if (limit == .images) continue else "[File unavailable during this reflection.]",
+                    .image => if (limit == .files) continue else "[Image unavailable in this continuity request.]",
+                    .file_reference => if (limit == .images) continue else "[File unavailable in this continuity request.]",
                 };
                 if (copy == null) copy = try a.dupe(Model.Content.Part, item.tool_result.content.parts);
                 copy.?[index] = .{ .text = note };
@@ -388,7 +388,7 @@ test "candidate continuity record retains sampled references and leaves earlier 
         },
     };
     const current: Input.Current = .{ .focus_id = continuity.focus_id, .role = .core, .observed_at_unix_ms = 900 };
-    const reflection = try original.reflectionRequest(a, .{ .current = current, .state = continuity.state }, "Reflect.", .keep_latest_tool_round);
+    const request = try original.continuityRequest(a, .{ .current = current, .state = continuity.state }, "Write a note.", .keep_latest_tool_round);
     var replacement = try original.withContinuity(std.testing.allocator, continuity, .keep_latest_tool_round);
     defer replacement.deinit();
     @memset(&activity_id, 0);
@@ -414,7 +414,7 @@ test "candidate continuity record retains sampled references and leaves earlier 
     };
     try std.testing.expectEqualDeep(expected_state, retained.state);
     const next = try replacement.request(a, current, &.{});
-    for ([_][]const u8{ reflection[reflection.len - 1].message.text, next[1].message.text }) |rendered| {
+    for ([_][]const u8{ request[request.len - 1].message.text, next[1].message.text }) |rendered| {
         try std.testing.expect(std.mem.indexOf(u8, rendered, "releases-4") != null);
         try std.testing.expect(std.mem.indexOf(u8, rendered, "Report stable releases.") != null);
         try std.testing.expect(std.mem.indexOf(u8, rendered, "consumer-8") != null);
@@ -423,7 +423,7 @@ test "candidate continuity record retains sampled references and leaves earlier 
     }
 }
 
-test "compaction reflects on older entries and carries forward the complete latest tool round" {
+test "compaction uses older entries and carries forward the complete latest tool round" {
     const testing = std.testing;
     var scratch: std.heap.ArenaAllocator = .init(testing.allocator);
     defer scratch.deinit();
@@ -452,12 +452,12 @@ test "compaction reflects on older entries and carries forward the complete late
 
     const snapshot: Input.Snapshot = .{ .current = current, .state = state };
     for ([_]@FieldType(Model.Limit, "kind"){ .request_bytes, .images, .files }) |limit| {
-        const reflection = try original.reflectionRequest(a, snapshot, "Reflect.", .keep_latest_tool_round);
-        try testing.expectEqualDeep(earlier, reflection[1 .. reflection.len - 1]);
-        try testing.expect(try Context.replaceReflectionMedia(a, reflection, limit));
-        try testing.expect(!try Context.replaceReflectionMedia(a, reflection, limit));
-        try testing.expectEqualDeep(earlier[0], reflection[1]);
-        const projected_reply = reflection[2].tool_result;
+        const request = try original.continuityRequest(a, snapshot, "Write a note.", .keep_latest_tool_round);
+        try testing.expectEqualDeep(earlier, request[1 .. request.len - 1]);
+        try testing.expect(try Context.omitCompactionMedia(a, request, limit));
+        try testing.expect(!try Context.omitCompactionMedia(a, request, limit));
+        try testing.expectEqualDeep(earlier[0], request[1]);
+        const projected_reply = request[2].tool_result;
         const original_reply = earlier[1].tool_result;
         try testing.expectEqualStrings(original_reply.call_id, projected_reply.call_id);
         const parts = projected_reply.content.parts;

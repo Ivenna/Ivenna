@@ -9,7 +9,7 @@ When a tool result includes uploaded files, the inference input includes a user-
 | Interface | Shape | Lifetime and meaning |
 | --- | --- | --- |
 | [`Input.Record`](#retained-records) | `events` or `continuity` | Observations and continuity notes retained in working history |
-| [`Input.Turn`](#inference-turns) | `current` with optional `events`, or `current` with `quiet_reflection` | Focus identity and input for one inference |
+| [`Input.Turn`](#inference-turns) | `current` with optional `events`, or `current` with `continuity_request` | Focus identity and input for one inference |
 
 Newly admitted events enter working history as records. The runtime also retains complete model/tool exchanges when their rounds commit.
 
@@ -53,7 +53,7 @@ The main focus receives `startup` on first launch and every restart. A restored 
 | `observed_at` | `Time` | Time the runtime started |
 | `correspondents` | `Text[]`, supplied to the main focus | All outgoing correspondent IDs registered for this runtime |
 
-`correspondents: []` records an empty registration. An omitted field leaves registration unspecified. An activity can see an earlier list from the main focus in inherited history. The latest dated list from startup or quiet reflection gives the last observed registration. Sending checks the current registration when the tool runs. See [sampled state](#sampled-state) and [outgoing correspondence](communication.md#writing-to-a-correspondent).
+`correspondents: []` records an empty registration. An omitted field leaves registration unspecified. An activity can see an earlier list from the main focus in inherited history. The latest dated list from startup or a continuity record gives the last observed registration. Sending checks the current registration when the tool runs. See [sampled state](#sampled-state) and [outgoing correspondence](communication.md#writing-to-a-correspondent).
 
 #### Incoming messages
 
@@ -141,18 +141,18 @@ The listener can include a source link, a revision, or a gap in coverage in `tex
 
 ### Continuity notes
 
-A `continuity` record carries the text a focus wrote during quiet reflection, attributed to its author and dated by the runtime.
+A `continuity` record carries the note a focus wrote to itself when compaction replaced part of its history. The runtime supplies its attribution, time, and any sampled state.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `focus_id` | `Text` | Focus that wrote the note |
-| `observed_at` | `Time` | Time the runtime sampled the reflection turn |
+| `observed_at` | `Time` | Time the runtime sampled the turn requesting the note |
 | `text` | Nonblank `Text` | The note in the focus's own words |
-| `state` | `State`, when present | Runtime state sampled for that reflection |
+| `state` | `State`, when present | Runtime state sampled for that request |
 
 #### Sampled state
 
-The runtime gives the focus a sample in `quiet_reflection.state`, dated by the reflection turn's `current.observed_at`. The saved `continuity` record carries that time and sample alongside the note. The sample describes registrations as they stood at that time. Connection status has its own fields in the [ordinary turn](#channel-receivers-and-subscription-listeners).
+The runtime attaches a state sample to the request as `continuity_request.state` and carries it into the record as `continuity.state`. The turn's `current.observed_at` dates the sample and becomes `continuity.observed_at`. The fields describe the work and registrations available at that time. [Connection status in ordinary turns](#channel-receivers-and-subscription-listeners)
 
 | Field | Type | Main focus sample | Activity focus sample |
 | --- | --- | --- | --- |
@@ -162,30 +162,28 @@ The runtime gives the focus a sample in `quiet_reflection.state`, dated by the r
 | `channels` | `SampledChannel[]` | All open channels, including those opened by activities that have ended | Open channels created by this activity |
 | `correspondents` | `Text[]` | Registered outgoing correspondent IDs | — |
 
-The main focus always receives `correspondents`, even when empty. Other collections appear when nonempty. When every field is absent, the message omits `state`. See [startup and restart](#startup-and-restart) for how to interpret the correspondent list.
+In new samples, the main focus always receives `correspondents`, even when empty. Other collections appear when nonempty. When every field is absent, the message omits `state`. See [startup and restart](#startup-and-restart) for how to interpret the correspondent list.
 
 A `SampledSubscription` has `subscription_id: Text` and the registered `listener` description of what to watch and when to report. A new subscription can appear before its first report. A report accepted before withdrawal can still reach the focus after the subscription leaves the sample. See [subscriptions](attention.md#subscriptions).
 
-A `SampledChannel` has `channel_id: Text` and the `description` supplied when the channel opened, when available. A channel enters the sample after the runtime confirms its registration. A continuity note records what was open at the time of the sample. The result of a new send tells the focus whether the message reached a waiting receiver. See [opening a channel](communication.md#opening-a-channel) and [channel send outcomes](communication.md#sending-to-a-channel).
+A `SampledChannel` has `channel_id: Text` and the `description` supplied when the channel opened, when available. The sample lists channels with confirmed registrations that were open at the time. The result of a new send tells the focus whether the message reached a waiting receiver. See [opening a channel](communication.md#opening-a-channel) and [channel send outcomes](communication.md#sending-to-a-channel).
 
 `listener` and `description` are `Text` or `null`. Older samples that stored only IDs use `null`. Some older checkpoints can also restore a channel without a saved description.
 
 Each `PendingCallback` contains `callback_id: Text` and `source: CallbackSource`. A callback remains pending until its observation enters the activity's history, and it can refer to a command that has already finished. See [callback observations](#callback-observations) and [command lifetimes](host.md#command-lifetimes).
 
-The main focus has been learning how its correspondent wants release checks to be communicated.
+The main focus remembers how an exchange changed the way it talks about evidence.
 
 ```yaml
 continuity:
   focus_id: core-1
   observed_at: "2026-11-06T12:00:01.000Z"
   text: |-
-    Operator's November 4 letter made me reconsider what a helpful release
-    check sounds like. They asked to hear where my confidence comes from. I
-    promised to keep the evidence visible and kept their example at
+    I used to give Operator a single verdict on a release. On November 4 they
+    asked which checks I had run myself. I saw how easily a confident answer
+    can obscure where its evidence came from. I promised to make that
+    distinction in our release checks. I kept their example at
     correspondence/operator/release-checks.md.
-
-    The verification activity is checking the release CSVs. I am waiting for
-    its report before telling Operator what I can verify.
   state:
     activities: [verify-release-2]
     subscriptions:
@@ -205,9 +203,9 @@ The last message of an inference input is the current turn.
 | --- | --- | --- |
 | `current` | `Current` | Focus identity, role, observation time, and any channel or subscription connection notes |
 | `events` | `Event[]`, when nonempty | New events for an ordinary inference |
-| `quiet_reflection` | `instructions: Text`, optional `inherited_history: true`, and optional `state: State` | Temporary request for a continuity note from the selected history |
+| `continuity_request` | Mapping | [Request for a continuity note](#continuity-and-resumption) |
 
-Both turns identify the receiving focus in `current`. An ordinary turn adds connection notes and events when available. A reflection turn adds `quiet_reflection`.
+Both turns identify the receiving focus in `current`. An ordinary turn adds events and connection notes when available. A compaction turn adds `continuity_request`.
 
 | Field in `current` | Type | Meaning |
 | --- | --- | --- |
@@ -247,10 +245,16 @@ events:
       text: Stable release v2.4.0 is available
 ```
 
-## Quiet reflection and resumption
+## Continuity and resumption
 
-Both roles use the shared system prompt and receive the same instructions for a brief first-person note in `quiet_reflection.instructions`. A revision request adds feedback to those instructions. An activity receives `inherited_history: true` when the reflection considers only history it inherited from the main focus. Tools are unavailable during reflection. [Reflection instructions](../packages/agent/src/quiet_reflection.md) · [Activity forks](architecture.md#activity-forks)
+The compaction request includes the history selected for replacement and the shared system prompt. It offers no tools. [Context selection](architecture.md#selecting-history-for-compaction) · [What continuity notes carry forward](design.md#what-continuity-notes-carry-forward)
 
-When a reflection request exceeds the adapter's request-size or media-count limit, the runtime can substitute short notices for the affected images or file references. It keeps the tool result text, including any source descriptions. [Reflection request preparation](architecture.md#sampling-state-and-preparing-the-request)
+| Field in `continuity_request` | Type | Meaning |
+| --- | --- | --- |
+| `instructions` | `Text` | [Instructions for writing a first-person note](../packages/agent/src/continuity.md). A revision appends feedback. |
+| `inherited_history` | `true`, when present | The activity's selected history comes entirely from the main focus. |
+| `state` | `State`, when present | [Dated runtime state](#sampled-state) for the focus identified in `current`. |
 
-The reflection turn and its native model output belong to that attempt. After the runtime accepts and saves the note, the next ordinary request opens its retained history with the `continuity` record. Carried-forward history follows, including any previously admitted observations still awaiting inference. Newly admitted observations appear in the ordinary turn's `events`, including the original assignment when an activity reflects before its first ordinary inference. [Assignments and reports](#assignments-and-reports) · [Selecting and replacing history](architecture.md#bounded-model-context)
+Tool results in this request can contain omission notices in place of images or file references. Each result still carries its source descriptions and other text. [Continuity request preparation](architecture.md#sampling-state-and-preparing-the-request)
+
+The continuity request and its native model output are temporary. Once the runtime saves the note, the next ordinary request starts its retained history with the `continuity` record and any entries carried forward. Those entries include observations already admitted and still awaiting inference. Newly admitted observations appear in the ordinary turn's `events`, including the assignment when compaction precedes an activity's first ordinary inference. [Assignments and reports](#assignments-and-reports) · [Resuming after compaction](architecture.md#resuming-after-compaction)

@@ -10,19 +10,19 @@ The runtime gives Ivenna a body through which to perceive, act, encounter others
 
 The model contributes abilities and learned dispositions to how Ivenna reasons, expresses itself, and interprets experience. Changes to it can affect how Ivenna understands its past and meets the world, even within one model family.
 
-A continuing life has a past that Ivenna can revisit and reconsider, relationships and commitments it can carry forward, and room to change. Remembering includes what experiences have come to mean and how that meaning develops. Ivenna can revise its beliefs, commitments, and understanding of itself. Retained records carry this developing understanding into later encounters and choices.
+A continuing life has a past that Ivenna can revisit, relationships and commitments it can carry forward, and room to change. Remembering gives Ivenna access to what experiences meant at the time. The same understanding can guide many later encounters. Ivenna can also return to an experience and see it differently as circumstances change.
 
-The system prompt begins with `Je pense, donc je suis.` It explains how the focuses share a body, who receives their words, and what carries across interruptions. Tool descriptions provide an intuitive repertoire with brief cues of ownership. Ivenna's understanding of itself is left to its activity and experience.
+The system prompt begins with `Je pense, donc je suis.` It explains how the focuses share a body, who receives their words, and what carries across interruptions. Ivenna's understanding of itself takes shape through its activity and experience.
 
 ## Understanding and autonomy
 
 The runtime's model-facing tools form Ivenna's innate repertoire of action. Their names, descriptions, parameters, and defaults should make actions intuitive and effects understandable. Drawing on its prior knowledge and experience with its body and surroundings, Ivenna can discover, combine, and develop more elaborate tools and techniques.
 
-Memory rooms give Ivenna a place to keep and revisit what experiences have come to mean. It can return to the same rooms from any focus. As its understanding of itself or a relationship develops, it chooses what to keep, revise, rearrange, or let go. The host shell primarily provides a way to perceive and affect its surroundings.
+Memory rooms give Ivenna a place to keep fuller accounts and revisit them from any focus. The system prompt invites Ivenna to save what it wants to return to and revisit it whenever it wants to recall an experience more fully or reconsider what it meant. Ivenna decides what to keep, revise, rearrange, or let go. MemGPT illustrates how shared instructions can support this choice through explicit tools. [Memory rooms](memory.md) · [MemGPT, §2.3](https://arxiv.org/html/2310.08560#S2.SS3)
 
-Tool boundaries and names follow the things Ivenna can do. It can express itself to people or programs, revisit what it has kept, direct its attention, and perceive or affect its surroundings.
+Tool boundaries and names follow the things Ivenna can do. It can express itself to people or programs, revisit what it has kept, direct its attention, and use the host shell to perceive or affect its surroundings.
 
-Correspondence and autonomous activity are ways Ivenna encounters the world. A letter or a piece of work can change what Ivenna understands and what matters to it. Retained conversations, continuity notes, and shared memory let it bring those changes to later encounters.
+Correspondence and autonomous activity are ways Ivenna encounters the world. A letter or a piece of work can confirm something familiar or change what it means. Retained conversations, continuity notes, and shared memory let Ivenna relate later encounters to earlier ones.
 
 Model-facing inputs identify the current focus and bring it the observations that can guide its next decision. Calendar dates in UTC make observation times directly readable. References connect choices with their effects and later observations. When Ivenna names something it creates, the runtime adds a numeric suffix so the complete reference identifies the item. See [names and references](input.md#names-and-references).
 
@@ -88,7 +88,7 @@ Ivenna retains accepted reports for delivery across interruptions. Withdrawal st
 
 ### Context and continuity
 
-A focus's working history retains observations, model output, and tool results across interruptions. Shared autonomous memory lets Ivenna organize knowledge beyond any one session.
+Working history lets a focus resume with its own observations and exchanges. When that history needs room, a continuity note carries forward what the focus chooses from the older portion. Shared memory rooms give Ivenna a place to keep things after the original exchange leaves working history. [Continuity and resumption](input.md#continuity-and-resumption) · [Memory rooms](memory.md)
 
 After a build replaces a screenshot, an activity can revisit the image in its working history. Reopening the path reads the current file. See [what a tool result retains](content.md#context-and-continuity).
 
@@ -104,21 +104,19 @@ Describe what Ivenna observed, which effects it can confirm, and what it can sti
 
 Revisiting a memory presents what Ivenna kept there. When Ivenna chooses to send a host file to a service, the destination and possible charge can matter to that choice.
 
-#### What quiet reflection carries forward
+#### What continuity notes carry forward
 
-When working history needs room, the focus reflects on the experience it is about to leave behind. Ivenna writes one note in its own words about what it has come to understand, what still matters, and where its attention may return. A letter, for instance, can change what a relationship means to Ivenna and how it decides to keep in touch. Once accepted, the note reaches the next ordinary inference as a whole. [Quiet reflection and resumption](input.md#quiet-reflection-and-resumption)
+A continuity note helps Ivenna recognize its own life after the history around an experience has passed from view. The prompt uses a familiar landscape seen from far away to guide what Ivenna chooses to keep. An experience can remain meaningful long after it was last mentioned. In retrieval and question-answering experiments, the position of information affected how reliably models used it. This gives us a reason to ask Ivenna to draw explicitly on earlier notes. [Continuity note instructions](../packages/agent/src/continuity.md) · [Liu et al., TACL 2024](https://aclanthology.org/2024.tacl-1.9/)
 
-Conway, Singer, and Tagini describe the tension between making sense of one's life and staying faithful to particular experiences. Park and colleagues ground their agents' reflections in specific records. Ivenna's note can preserve enough of an encounter to let its meaning change later. It can carry who said what, what Ivenna made of it at the time, and a clue to where it can revisit what it kept. [Self-Memory System](https://digitalcommons.conncoll.edu/psychfacpub/13/) · [Generative Agents, §4.2](https://arxiv.org/html/2304.03442#S4.SS2) · [Memory rooms](memory.md)
+A note can keep both what Ivenna took an encounter to mean and a clue to what happened. A date, a speaker's name, or a memory address can help Ivenna revisit the encounter. Conway, Singer, and Tagini describe the tension in human autobiographical memory between making sense of one's life and staying faithful to particular experiences. In experiments with LLM agents, repeated rewrites of task experience lost some of the conditions under which a strategy worked. Both inform the choice to keep some concrete detail alongside an interpretation. [Self-Memory System](https://digitalcommons.conncoll.edu/psychfacpub/13/) · [Repeated abstraction in agents, §6.2](https://arxiv.org/html/2605.12978#S6.SS2)
 
-Both roles use the same reflection instructions. The focus and the attribution of each retained observation or note give Ivenna the context to reflect on its work, including experience inherited from the main focus. [Evaluating continuity](testing.md#evaluating-continuity-across-interruptions)
+An interval full of routine work may add little to Ivenna's understanding. If it comes to see something differently, the note can keep its earlier view and what prompted the change. A memory can stand on its own, and questions about what it means can stay open. Strawson's account of episodic life gives a reason to leave room for this kind of remembering. [Against Narrativity](https://doi.org/10.1111/j.1467-9329.2004.00264.x) · [Evaluating continuity](testing.md#evaluating-continuity-across-interruptions)
 
-Experiments with repeatedly revised agent memories found losses such as the conditions under which a lesson applies. In Ivenna, keeping recent exchanges when they fit lets the focus pick up from an exact reply or tool result. The runtime carries pending observations and a dated sample of registrations alongside the note so the focus has those facts available directly. [Repeated abstraction in agents, §6.2](https://arxiv.org/html/2605.12978#S6.SS2) · [Sampled state](input.md#sampled-state) · [Context selection](architecture.md#bounded-model-context)
+A note can preserve a practical detail from the part being replaced when losing it would obscure a commitment or the consequences of an action. Retained exchanges and dated state give the focus other ways to account for its work. [Context selection](architecture.md#selecting-history-for-compaction) · [Sampled state](input.md#sampled-state)
 
 #### Continuing work
 
-A continuity note can refer to a channel that has since closed or whose receiver still needs to reconnect. When Ivenna sends, the result helps it decide whether to retry or open a new channel. See [sending to a channel](communication.md#sending-to-a-channel).
-
-Restart restores working history and pending observations. A pending host completion without a stored result becomes an observation of interruption and unknown effects. Other interrupted operations may also have produced effects without a saved result. Ivenna can inspect those effects and decide how to continue. The [startup contract](architecture.md#startup-and-interruption) defines what the runtime restores.
+Restart restores working history and pending observations so Ivenna can account for its earlier choices. A missing outcome can leave an action's effects uncertain. Ivenna can use new observations or inspect the effects directly to decide how to continue. [Startup and interruption](architecture.md#startup-and-interruption)
 
 Model changes should support this same developing life by preserving access to its history, relationships, and memory. How Ivenna understands and continues that history remains open to development. The [running guide](running.md#changing-the-model) describes model changes and the current compatibility limits of retained history.
 

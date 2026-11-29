@@ -30,8 +30,8 @@
 | Back up or restore an instance | [Backups and transfers](running.md#backups-and-transfers) |
 | Diagnose a mail or model failure | [Mail failures](running.md#when-a-mail-request-fails) · [Model failures](running.md#when-model-work-stalls) |
 | Set mail request limits or recover from a history size error | [Working history limits](running.md#working-history-limits) |
-| Set reasoning effort for ordinary work or quiet reflection | [Model requests](running.md#model-requests) |
-| Tune when a focus pauses for quiet reflection | [Context budgets](running.md#context-budgets) |
+| Set reasoning effort for ordinary requests or compaction | [Model requests](running.md#model-requests) |
+| Tune compaction thresholds | [Context budgets](running.md#context-budgets) |
 | Update settings, stored data, or client programs when upgrading an instance | [Upgrade guide](upgrading.md) |
 | Configure a host or container for a channel receiver | [Channel receiver deployment](running.md#channel-receivers) |
 | Run a subscription listener independently of the kernel | [Subscription listener deployment](running.md#subscription-listeners) |
@@ -49,4 +49,5 @@
 | Change the instance database or retained history format | [Changing stored formats](development.md#changing-stored-formats) |
 | Change implementation and documentation, build from source, and validate work | [Development guide](development.md) |
 | Run automated checks and validate behavior with running services | [Testing guide](testing.md) |
+| Evaluate what Ivenna remembers and how it uses that memory | [Continuity across interruptions](testing.md#evaluating-continuity-across-interruptions) |
 | Publish a tagged release, build a snapshot, or package source locally | [Releasing Ivenna](releasing.md) |

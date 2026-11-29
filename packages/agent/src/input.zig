@@ -207,7 +207,7 @@ pub const Current = struct {
     }
 };
 
-/// Focus identity, time, and runtime references sampled together for reflection.
+/// Focus identity, time, and runtime references sampled together for the continuity note.
 pub const Snapshot = struct {
     current: Current,
     state: State,
@@ -223,7 +223,7 @@ pub const SampledSubscription = struct {
     listener: ?[]const u8 = null,
 };
 
-/// Facts sampled for reflection and carried alongside the focus's account.
+/// Facts sampled for compaction and carried alongside the focus's note.
 pub const State = struct {
     activities: []const []const u8,
     callbacks: []const PendingCallback,
@@ -426,12 +426,12 @@ pub fn cloneRecord(a: Allocator, record: Record) !Record {
     };
 }
 
-/// Identity and time with new observations or a quiet reflection.
+/// Identity and time with new observations or a request for a continuity note.
 pub const Turn = struct {
     current: Current,
     purpose: union(enum) {
         work: []const Event,
-        quiet_reflection: struct { instructions: []const u8, state: State, inherited_history: bool },
+        continuity_request: struct { instructions: []const u8, state: State, inherited_history: bool },
     },
 
     pub fn jsonStringify(self: Turn, writer: anytype) !void {
@@ -445,18 +445,18 @@ pub const Turn = struct {
                     try writer.write(events);
                 }
             },
-            .quiet_reflection => |reflection| {
-                try writer.objectField("quiet_reflection");
+            .continuity_request => |request| {
+                try writer.objectField("continuity_request");
                 try writer.beginObject();
                 try writer.objectField("instructions");
-                try writer.write(reflection.instructions);
-                if (reflection.inherited_history) {
+                try writer.write(request.instructions);
+                if (request.inherited_history) {
                     try writer.objectField("inherited_history");
                     try writer.write(true);
                 }
-                if (!reflection.state.isEmpty()) {
+                if (!request.state.isEmpty()) {
                     try writer.objectField("state");
-                    try writer.write(reflection.state);
+                    try writer.write(request.state);
                 }
                 try writer.endObject();
             },

@@ -48,7 +48,7 @@ next door. The library itself has scaffolding up now.
 
 The instance can keep following a subject between letters by subscribing to observations from a listener. [Subscriptions](attention.md#subscriptions)
 
-To make room in working history, a focus can reflect on older exchanges and carry a note forward. The instance can also keep experiences and sources in memory rooms. Keep your own mail copies if you need a letter's exact wording. [Quiet reflection](design.md#what-quiet-reflection-carries-forward) · [Memory rooms](memory.md) · [Mail retention](running.md#communication-copies)
+After older exchanges leave working history, Ivenna can still draw on what it wrote about them in a continuity note or kept in its memory rooms. Keep your own copies if you need a letter's exact wording. [Context and continuity](design.md#context-and-continuity) · [Mail retention](running.md#communication-copies)
 
 ## After interruption
 

@@ -8,7 +8,9 @@ People and programs can write to an instance by email. Ivenna decides how to act
 
 The main focus receives correspondence and can open an activity to pursue a question or a piece of work. The activity starts with the main focus's working history and then develops its own. An activity investigating a failed build can report the compiler error and point the main focus to the log in their shared workspace. [How focuses coordinate](docs/attention.md)
 
-Work can continue between letters. An activity can resume when its command finishes, and any focus can subscribe to reports from a listener. A focus can pause for quiet reflection when its working history needs room, then continue with a note in its own words. [Subscriptions](docs/attention.md#subscriptions) · [Continuity of experience](docs/design.md#context-and-continuity)
+Work can continue between letters. An activity can resume when its command finishes, and any focus can subscribe to reports from a listener. [Subscriptions](docs/attention.md#subscriptions)
+
+When working history needs room, Ivenna can carry forward what matters to it in a continuity note. It can keep fuller accounts in shared memory rooms and revisit them later. [Context and continuity](docs/design.md#context-and-continuity) · [Memory rooms](docs/memory.md)
 
 ## Getting started
 

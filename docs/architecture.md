@@ -142,7 +142,7 @@ The worker renders the selected observations in the current turn and appends a r
 
 The main focus's `open_focus` call reserves an activity identity and prepares its assignment. After every tool in the round returns, the worker appends the model output and replies to the main focus's history. Each activity opened in that round inherits a copy, including replies from calls that ran after `open_focus`. The registry publishes the main focus's updated history, the new sessions, and their queued assignments in one checkpoint. See [opening a focus](attention.md#opening-a-focus).
 
-The assignment enters the activity's first ordinary request through admission. Until then, the opening tool exchange remains part of the inherited history and can enter a reflection. On restart, an assignment still in the queue keeps the saved exchanges eligible for reflection. An assignment already in history marks the start of the activity's own rounds. An activity's continuity note keeps its own attribution even when written before the assignment. See [activation admission](#activation-admission), [assignment observations](input.md#assignments-and-reports), and the [context implementation](../packages/agent/src/context.zig).
+The opening tool exchange belongs to the inherited history and can enter a continuity request before the activity's assignment is admitted. If the assignment is still queued at restart, the saved exchanges remain eligible for compaction as inherited history. An admitted assignment marks the start of the activity's own rounds. [Activation admission](#activation-admission) · [Assignment observations](input.md#assignments-and-reports) · [Context](../packages/agent/src/context.zig)
 
 ## Activity reports
 
@@ -221,7 +221,7 @@ For an ordinary request, the kernel fits history and observations before samplin
 
 Kernel calls inference and tool execution separately. The same worker owns the activation until the batch completes. Engine invokes the calls in order while other sessions can run their own batches concurrently. Unknown tools and invalid arguments become ordinary tool errors.
 
-Engine selects ordinary reasoning effort by role. Quiet reflection uses the same effort for both roles. The Responses adapter encodes the selected value as `reasoning.effort` and uses the same encoder and limits for measurement and inference. See [reflection](../packages/agent/src/reflection.zig), the [Responses adapter](../packages/responses/src/provider.zig), and [model request settings](running.md#model-requests).
+Engine selects ordinary reasoning effort by role. Compaction uses the same effort for both roles. The Responses adapter encodes the selected value as `reasoning.effort` and uses the same encoder and limits for measurement and inference. See [compaction](../packages/agent/src/compaction.zig), the [Responses adapter](../packages/responses/src/provider.zig), and [model request settings](running.md#model-requests).
 
 ### Model transport
 
@@ -237,7 +237,7 @@ The adapter sends the selected history with each inference request because DeepS
 
 Engine retries temporary unavailability during ordinary inference and compaction required by an adapter limit. The worker releases the attempt's temporary allocations and waits outside the registry lock. It retries with the same request, including the original observation time. Cancellation interrupts the exchange or the wait. A validated response can supply tool calls for execution. See [when model work stalls](running.md#when-model-work-stalls) for the retry schedule.
 
-A rejected ordinary inference interrupts the activation. The interruption observation describes the reason, such as a context-window limit or an incomplete response. The runtime logs HTTP diagnostics and exact limit measurements. See [how compaction handles rejection](#resuming-after-quiet-reflection).
+A rejected ordinary inference interrupts the activation. The interruption observation describes the reason, such as a context-window limit or an incomplete response. The runtime logs HTTP diagnostics and exact limit measurements. See [how compaction handles rejection](#resuming-after-compaction).
 
 ### Tool results
 
@@ -251,33 +251,33 @@ Images travel in the function-call output as `input_image` parts. The encoder bu
 
 ## Bounded model context
 
-Compaction replaces an older part of working history with a note written during quiet reflection. Work already awaiting inference consists of admitted unanswered observations and any pending tool exchange. Observations still in the queue enter an ordinary request through admission. [Quiet reflection and resumption](input.md#quiet-reflection-and-resumption) · [Activation admission](#activation-admission)
+Compaction replaces the oldest part of a focus's working history with a continuity note. Pending work includes observations already admitted and awaiting inference, as well as any pending tool exchange. Queued observations reach an ordinary request through admission. [Continuity and resumption](input.md#continuity-and-resumption) · [Activation admission](#activation-admission)
 
 ### When compaction runs
 
 When the ordinary request fits, the kernel can start soft compaction if there is eligible history and the configured threshold has been reached. It uses the last committed ordinary round's `usage.input_tokens`, including cached input. The checkpoint stores the count even for tool rounds and clears it when the response supplies none. After a restart the count is reusable for the same model and base URL. [Context budgets](running.md#context-budgets) · [Usage scope](../packages/responses/src/provider.zig) · [DeepSeek Responses usage](https://api-docs.deepseek.com/guides/responses_api/#response-fields)
 
-When the count is unavailable, including on a new activity's first request or after history replacement, the kernel measures the encoded request with just the eligible older history and the ordinary prompt, tools, settings, and turn metadata. The full fit check also counts pending work and new observations. A lone continuity note is eligible for reflection when the full request exceeds an adapter limit. [Adapter and model limits](content.md#model-request-checks)
+When the count is unavailable, including on a new activity's first request or after history replacement, the kernel measures an ordinary request without pending work or new observations. The measurement includes the ordinary prompt, tools, settings, and turn metadata. The full fit check includes pending work and new observations. A lone continuity note is eligible for replacement when the full request exceeds an adapter limit. [Context selection](#selecting-history-for-compaction) · [Adapter and model limits](content.md#model-request-checks)
 
-### History used for reflection
+### Selecting history for compaction
 
-The reflection sees the history being replaced. Admitted unanswered observations carry forward intact. A pending tool exchange carries forward when it fits alongside those observations. If their combined request exceeds an adapter limit, the exchange can enter the reflection. Soft compaction can also keep up to two of the focus's own completed exchanges with their preceding observations. [Context selection](../packages/agent/src/context.zig)
+The continuity request includes the history being replaced, with the earlier continuity note when one exists. Admitted unanswered observations carry forward intact. A pending tool exchange carries forward when it fits alongside those observations. If their combined request exceeds an adapter limit, the exchange can enter the continuity request. Soft compaction can also keep up to two of the focus's own completed exchanges with their preceding observations. [Context selection](../packages/agent/src/context.zig)
 
 ### Sampling state and preparing the request
 
-The registry samples the focus and its runtime state under its lock. For the main focus, the kernel adds the sender's registered outgoing correspondent IDs. It supplies the sample and reflection instructions in the temporary `quiet_reflection` turn. Reflection uses its own reasoning effort and has no tools. [Sampling implementation](../packages/agent/src/sessions.zig) · [Input contract](input.md#quiet-reflection-and-resumption) · [Reflection instructions](../packages/agent/src/quiet_reflection.md)
+The registry samples the focus and its runtime state under its lock. For the main focus, the kernel adds the sender's registered outgoing correspondent IDs. It renders the sample with the instructions in the temporary turn. [Sampling implementation](../packages/agent/src/sessions.zig) · [Continuity request contract](input.md#continuity-and-resumption) · [Continuity note instructions](../packages/agent/src/continuity.md)
 
-If the reflection request exceeds a media count limit, the kernel replaces media of that kind with omission notices and measures again. An encoded byte limit can require omitting both images and files. Each replacement keeps the source text and tool-call IDs, and applies only to the reflection request. [Media in the reflection input](input.md#quiet-reflection-and-resumption)
+If the continuity request exceeds a media count limit, the kernel replaces parts of that kind with omission notices and measures again. An encoded byte limit can require omitting both images and file references. Each replacement keeps the source text and tool-call IDs and applies only to that request. [Model request checks](content.md#model-request-checks)
 
-### Resuming after quiet reflection
+### Resuming after compaction
 
-The kernel takes nonblank text from a reflection response without tool calls and pairs it with the focus ID and the sampled state and time. It measures the next ordinary request with this proposed note. On acceptance, the registry saves the note, the entries carried forward, and any newly admitted observations in one checkpoint for a new epoch. [Continuity record](input.md#continuity-notes) · [History retention](#history-retention)
+The kernel takes the response's nonblank text as the proposed note if the response contains no tool calls. It pairs the text with the focus ID and the sampled state and time, then measures the next ordinary request with that record. On acceptance, the registry saves the record, the entries carried forward, and any newly admitted observations in one checkpoint for a new epoch. [Continuity record](input.md#continuity-notes) · [History retention](#history-retention)
 
-Soft compaction tries one reflection. The kernel tests a replacement with the observation batch already selected for ordinary inference and requires a smaller encoded request. A failed reflection or a replacement that saves no space uses the original, fitting request for inference.
+Soft compaction requests a note once. The kernel tests a replacement with the observation batch already selected for ordinary inference and requires a smaller encoded request. If the attempt fails or the replacement saves no space, the kernel uses the original request for inference.
 
-At a hard limit, the kernel measures the history that must carry forward with the first queued observation. An observation that exceeds the limit even in this request stays queued. The kernel can continue admitted work on its own if the request fits. An activity whose first assignment is too large pauses before requesting a reflection.
+At a hard limit, the kernel measures the history that must carry forward with the first queued observation. An observation that exceeds the limit even in this request stays queued. The kernel can continue admitted work on its own if the request fits. An activity whose first assignment is too large pauses before the kernel requests a note.
 
-When reflection is needed, the kernel measures the proposed note with the queued observations that can fit. A focus with admitted work can continue with the note and that work alone if the first queued observation is still too large. The kernel can ask for one revision with a fresh state sample if the first response contains a tool call, supplies blank or absent text, or produces a replacement that exceeds the limit. If reflection fails, the kernel can continue admitted work with the original history when that request fits. Otherwise it interrupts the activation. [Interrupted activations](#interrupted-activations) · [Inference retries](#model-transport)
+When compaction is needed, the kernel measures the proposed note with the queued observations that can fit. A focus with admitted work can continue with the note and that work alone if the first queued observation is still too large. The kernel can ask for one revision with a fresh state sample if the first response contains a tool call, supplies blank or absent text, or produces a replacement that exceeds the limit. If compaction fails, the kernel can continue admitted work with the original history when that request fits. Otherwise it interrupts the activation. [Interrupted activations](#interrupted-activations) · [Inference retries](#model-transport)
 
 ## Persistent working history
 
