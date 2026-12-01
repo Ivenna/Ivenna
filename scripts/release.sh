@@ -59,6 +59,14 @@ mkdir "$stage/package"
 cd "$stage/package"
 tar -czf "$asset.tar.gz" -C "$stage/build/bin" ivenna -C "$stage/build" LICENSE licenses
 sha256sum "$asset.tar.gz" > "$asset.sha256"
+context="ivenna-memory-context-$version"
+tar -czf "$context.tar.gz" -C "$root" \
+  apps/memory/Containerfile \
+  apps/memory/sshd_config \
+  apps/memory/entrypoint.sh \
+  apps/memory/memory-shell.sh \
+  apps/memory/src/memory.nu
+sha256sum "$context.tar.gz" > "$context.sha256"
 cat > "$asset.json" <<JSON
 {
   "version": "$version",
