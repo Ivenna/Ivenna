@@ -1,0 +1,24 @@
+# Runtime image for the Ivenna kernel.
+#
+# The image takes the published release tarball, not the source checkout, so
+# `docker compose build kernel` does not need a Zig toolchain. Set
+# IVENNA_VERSION to another release tag to pin a different build.
+FROM docker.io/library/debian:bookworm-slim
+
+ARG IVENNA_VERSION=v0.1.1
+ARG IVENNA_ASSET=ivenna-x86_64-linux-gnu-${IVENNA_VERSION}.tar.gz
+ARG IVENNA_URL=https://github.com/Ivenna/Ivenna/releases/download/${IVENNA_VERSION}/${IVENNA_ASSET}
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl openssh-client \
+    && rm -rf /var/lib/apt/lists/*
+
+ADD ${IVENNA_URL} /tmp/ivenna.tar.gz
+RUN tar -xzf /tmp/ivenna.tar.gz -C /usr/local/bin ivenna \
+    && chmod 755 /usr/local/bin/ivenna \
+    && rm /tmp/ivenna.tar.gz
+
+WORKDIR /data
+EXPOSE 8090
+ENTRYPOINT ["/usr/local/bin/ivenna"]
+CMD ["serve"]

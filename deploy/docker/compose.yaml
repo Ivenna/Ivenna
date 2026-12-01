@@ -1,0 +1,82 @@
+# Three-service deployment: kernel, mail (Stalwart), memory.
+#
+#   ./setup.sh          # keys, .env, mail accounts (first run only)
+#   docker compose up -d
+#
+# Ports bind to loopback. The kernel reaches mail and memory over the compose
+# network only; nothing else is published.
+name: ivenna
+
+services:
+  kernel:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Containerfile.kernel
+      args:
+        IVENNA_VERSION: ${IVENNA_VERSION:-v0.1.1}
+    image: localhost/ivenna-kernel:${IVENNA_VERSION:-v0.1.1}
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /data
+      SERVICE_ADDRESS: 0.0.0.0:8090
+      MAIL_SESSION_URL: http://mail:8080/jmap/session
+      MEMORY_SSH_CONFIG: /keys/memory/config
+    volumes:
+      - kernel-data:/data
+      - ./keys:/keys:ro,Z
+    ports:
+      - "127.0.0.1:${KERNEL_PORT:-8090}:8090"
+    depends_on:
+      mail:
+        condition: service_healthy
+      memory:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8090/readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 10s
+
+  mail:
+    image: docker.io/stalwartlabs/stalwart:v1.0.2
+    restart: unless-stopped
+    volumes:
+      - mail:/var/lib/stalwart
+      - ./mail/config.json:/etc/stalwart/config.json:ro,Z
+    environment:
+      NO_PROXY: localhost,127.0.0.1,mail,kernel
+      no_proxy: localhost,127.0.0.1,mail,kernel
+      STALWART_PUBLIC_URL: "http://mail:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/healthz/live"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+      start_period: 5s
+
+  memory:
+    build:
+      context: ../..
+      dockerfile: apps/memory/Containerfile
+    image: localhost/ivenna-memory:${IVENNA_VERSION:-v0.1.1}
+    restart: unless-stopped
+    environment:
+      MEMORY_CAPACITY_BYTES: ${MEMORY_CAPACITY_BYTES:-1073741824}
+    volumes:
+      - memory:/memory
+      - ./keys/memory/id_ed25519.pub:/run/memory-client.pub:ro,Z
+      - ./keys/memory/ssh_host_ed25519_key:/run/memory-host-key:ro,Z
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "22"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+      start_period: 5s
+
+volumes:
+  kernel-data:
+  mail:
+  memory:
