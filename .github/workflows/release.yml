@@ -79,6 +79,7 @@ jobs:
           record=${records[0]}
           package_commit=$(jq -er .commit "$record")
           base=${record%.json}
+          context_base="ivenna-memory-context-$version"
           require_tag_commit
 
           prerelease=false
@@ -100,7 +101,8 @@ jobs:
           printf 'Created a draft for %s at %s\n' "$version" "$(jq -r .html_url <<< "$release")"
           release_endpoint="$endpoint/$(jq -er '.id' <<< "$release")"
           upload_url=$(jq -er '.upload_url | split("{")[0]' <<< "$release")
-          for file in "$base.tar.gz" "$base.sha256" "$record"; do
+          for file in "$base.tar.gz" "$base.sha256" "$record" \
+            "$context_base.tar.gz" "$context_base.sha256"; do
             gh api --method POST "$upload_url" --header 'Content-Type: application/octet-stream' \
               --input "$file" --raw-field name="${file#./}" --silent
           done

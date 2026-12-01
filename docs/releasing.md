@@ -28,10 +28,12 @@ The script runs the Zig regression tests and builds the executable with the same
 
 ## Release packages
 
-Each package has three files with the base name `ivenna-<target>-<version>`.
+A release has four files: three with the base name `ivenna-<target>-<version>` and one with `ivenna-memory-context-<version>`.
 
 - The `.tar.gz` archive contains `ivenna`, the project license, and third-party license notices under `licenses/`.
 - The `.sha256` file contains the archive's checksum.
+- The `ivenna-memory-context-<version>.tar.gz` archive holds the files needed to build the [memory service](running.md#memory-service) container: `apps/memory/Containerfile`, `sshd_config`, `entrypoint.sh`, `memory-shell.sh`, and `src/memory.nu`, at their repository paths. Its `.sha256` file carries the archive's checksum. Unpack it and build from the same directory with `docker build -f apps/memory/Containerfile .`, which avoids a source checkout. The archive describes a container built from released sources; it does not contain the kernel executable.
+
 - The `.json` build record contains the version label (`version`), source commit (`commit`), working tree status before the build (`dirty`), build target (`target`), minimum glibc version (`glibc_min`), Zig version (`zig`), and UTC build timestamp (`built_at`). For source archives without Git metadata, `commit` and `dirty` are `null`.
 
 The Release workflow builds for x86-64 GNU/Linux. Local packages use the host architecture. Use the same [installation steps](running.md#installing-the-executable) for either package.
